@@ -9,13 +9,14 @@ export class Audio {
     this.lastTaunt = 0;
     this.voiceCache = new Map();
     this.ttsAvailable = true;
+    this.music = null;
+    this.ducked = false;
+    this.talking = false;
   }
 
+  /** Create/resume the AudioContext. Must run inside a user gesture the first time (autoplay rules). */
   init() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
-      return;
-    }
+    if (this.ctx) return this.ctx.state === 'suspended' ? this.ctx.resume().catch(() => {}) : Promise.resolve();
     const AC = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
@@ -42,6 +43,7 @@ export class Audio {
     const shelf = this.ctx.createBiquadFilter();
     shelf.type = 'lowshelf'; shelf.frequency.value = 220; shelf.gain.value = 6;
     this.monsterIn.connect(shelf).connect(this.voiceGain);
+    return this.ctx.state === 'suspended' ? this.ctx.resume().catch(() => {}) : Promise.resolve();
   }
 
   get t() { return this.ctx.currentTime; }
@@ -179,67 +181,146 @@ export class Audio {
     }
   }
 
-  // ---- original procedural music: E-phrygian chug, 140 bpm ----
-  startMusic(intensity = 1) {
-    if (!this.ctx || this.musicTimer || !this.musicOn) return;
-    const bpm = 138;
-    const step = 60 / bpm / 4; // 16th notes
-    const E = 41.2;
-    const riff = [0, 0, 12, 0, 0, 1, 0, 0, 3, 0, 0, 1, 0, 7, 6, 5,
-                  0, 0, 12, 0, 0, 1, 0, 0, 3, 0, 5, 3, 1, 0, -2, -1];
-    const accent = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1];
-    let i = 0;
-    let next = this.t + 0.1;
-    this.musicIntensity = intensity;
-    const tick = () => {
-      while (next < this.t + 0.25) {
-        const n = riff[i % riff.length];
-        const f = E * Math.pow(2, n / 12);
-        this.bass(next, f, step * (accent[i % 16] ? 0.9 : 0.6), accent[i % 16] ? 0.5 : 0.3);
-        if (i % 8 === 0) this.kick(next);
-        if (i % 16 === 8) this.snare(next);
-        if (this.musicIntensity > 1 && i % 4 === 2) this.kick(next, 0.5);
-        if (i % 2 === 0) this.hat(next, i % 4 === 0 ? 0.08 : 0.04);
-        next += step;
-        i++;
-      }
-    };
-    this.musicTimer = setInterval(tick, 50);
+  // ---- original procedural music ----
+  // A 100 ms timer queues notes ~2 s ahead, so a throttled or busy page cannot starve the queue.
+  // Every track plays into its own gain node: switching or stopping fades it out and also
+  // silences the notes that were already queued.
+  startMusic(kind = 'level', intensity = 1) {
+    if (!this.ctx || !this.musicOn) return;
+    const cur = this.music;
+    if (cur && cur.kind === kind && cur.intensity === intensity) return;
+    this.stopMusic(cur ? 0.6 : 0.05);
+    const t = this.t;
+    const out = this.ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(1, t + 0.8);
+    out.connect(this.musicGain);
+    const track = { kind, intensity, out, step: 0, next: t + 0.12, timer: 0 };
+    this.music = track;
+    const tick = () => this.scheduleMusic(track);
+    tick();
+    track.timer = setInterval(tick, 100);
   }
-  stopMusic() {
-    clearInterval(this.musicTimer);
-    this.musicTimer = null;
+
+  stopMusic(fade = 0.15) {
+    const tr = this.music;
+    if (!tr) return;
+    this.music = null;
+    clearInterval(tr.timer);
+    const t = this.t;
+    const g = tr.out.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(Math.max(0.0001, g.value), t);
+    g.exponentialRampToValueAtTime(0.0001, t + fade);
+    setTimeout(() => tr.out.disconnect(), (fade + 0.3) * 1000);
   }
-  bass(t, f, dur, gain) {
+
+  scheduleMusic(tr) {
+    if (this.music !== tr) return;
+    const now = this.t;
+    // starved for longer than the lookahead (e.g. a frozen tab): resync instead of a burst of notes
+    if (tr.next < now) tr.next = now + 0.05;
+    const song = tr.kind === 'menu' ? MENU : LEVEL;
+    while (tr.next < now + 2.0) {
+      (tr.kind === 'menu' ? this.menuStep : this.levelStep).call(this, tr, tr.step, tr.next);
+      tr.next += song.step;
+      tr.step++;
+    }
+  }
+
+  // in-level: E-phrygian chug, 138 bpm, 16th-note steps
+  levelStep(tr, i, t) {
+    const n = LEVEL.riff[i % LEVEL.riff.length];
+    const acc = LEVEL.accent[i % 16];
+    this.bass(tr.out, t, 41.2 * Math.pow(2, n / 12), LEVEL.step * (acc ? 0.9 : 0.6), acc ? 0.5 : 0.3);
+    if (i % 8 === 0) this.kick(tr.out, t);
+    if (i % 16 === 8) this.snare(tr.out, t);
+    if (tr.intensity > 1 && i % 4 === 2) this.kick(tr.out, t, 0.5);
+    if (i % 2 === 0) this.hat(tr.out, t, i % 4 === 0 ? 0.08 : 0.04);
+  }
+
+  // menu: slow, moody loop in E minor, 88 bpm, 8th-note steps, 8-bar progression
+  menuStep(tr, i, t) {
+    const s = i % 8;
+    const chord = MENU.chords[Math.floor(i / 8) % MENU.chords.length];
+    const bar = MENU.step * 8;
+    if (s === 0) this.pad(tr.out, chord.map(midi), t, bar);
+    if (s === 0) this.bass(tr.out, t, midi(chord[0] - 12), MENU.step * 2.6, 0.32, 380);
+    if (s === 3) this.bass(tr.out, t, midi(chord[0] - 12), MENU.step * 0.8, 0.22, 380);
+    if (s === 6) this.bass(tr.out, t, midi(chord[0] - 12), MENU.step * 1.6, 0.26, 380);
+    const arp = MENU.arp[s];
+    if (arp >= 0) this.bell(tr.out, midi(chord[arp] + 12), t, s === 0 ? 0.07 : 0.045);
+    if (s === 0 || s === 4) this.kick(tr.out, t, 0.45);
+    if (s === 4) this.snare(tr.out, t, 0.18);
+    if (s % 2 === 1) this.hat(tr.out, t, 0.025);
+  }
+
+  bass(dest, t, f, dur, gain, cutoff = 900) {
     const o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
     o.type = 'sawtooth'; o2.type = 'square';
     o.frequency.value = f; o2.frequency.value = f * 1.5; // power-chord fifth
     const fl = this.ctx.createBiquadFilter();
-    fl.type = 'lowpass'; fl.frequency.setValueAtTime(900, t); fl.frequency.exponentialRampToValueAtTime(200, t + dur);
+    fl.type = 'lowpass'; fl.frequency.setValueAtTime(cutoff, t); fl.frequency.exponentialRampToValueAtTime(Math.min(200, cutoff), t + dur);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     const g2 = this.ctx.createGain(); g2.gain.value = 0.35;
-    o.connect(fl); o2.connect(g2).connect(fl); fl.connect(g).connect(this.musicGain);
+    o.connect(fl); o2.connect(g2).connect(fl); fl.connect(g).connect(dest);
     o.start(t); o2.start(t); o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
   }
-  kick(t, v = 1) {
+  pad(dest, freqs, t, dur) {
+    const fl = this.ctx.createBiquadFilter();
+    fl.type = 'lowpass'; fl.frequency.value = 1100; fl.Q.value = 0.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.5);
+    g.gain.setValueAtTime(0.05, t + dur - 0.5);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.1);
+    fl.connect(g).connect(dest);
+    for (const f of freqs) for (const det of [-7, 7]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+      o.connect(fl); o.start(t); o.stop(t + dur + 0.15);
+    }
+  }
+  bell(dest, f, t, gain) {
+    const o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator();
+    o.type = 'sine'; o2.type = 'sine';
+    o.frequency.value = f; o2.frequency.value = f * 2.01;
+    const g = this.ctx.createGain(), g2 = this.ctx.createGain();
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9);
+    g2.gain.setValueAtTime(gain * 0.3, t); g2.gain.exponentialRampToValueAtTime(0.0005, t + 0.4);
+    o.connect(g).connect(dest); o2.connect(g2).connect(dest);
+    o.start(t); o2.start(t); o.stop(t + 1); o2.stop(t + 0.5);
+  }
+  kick(dest, t, v = 1) {
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
     g.gain.setValueAtTime(0.9 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-    o.connect(g).connect(this.musicGain); o.start(t); o.stop(t + 0.22);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + 0.22);
   }
-  snare(t) {
+  snare(dest, t, v = 0.5) {
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
     const f = this.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200;
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    s.connect(f).connect(g).connect(this.musicGain); s.start(t, Math.random()); s.stop(t + 0.2);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + 0.2);
   }
-  hat(t, v) {
+  hat(dest, t, v) {
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
     const f = this.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
     const g = this.ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-    s.connect(f).connect(g).connect(this.musicGain); s.start(t, Math.random()); s.stop(t + 0.05);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + 0.05);
+  }
+
+  // ---- music level: normal, ducked under overlays, and dipped while someone speaks ----
+  duck(on) {
+    this.ducked = !!on;
+    this.applyMusicGain();
+  }
+  applyMusicGain() {
+    if (!this.musicGain) return;
+    const base = this.ducked ? 0.07 : 0.22;
+    this.musicGain.gain.setTargetAtTime(this.talking ? Math.min(base, 0.06) : base, this.t, 0.15);
   }
 
   // ---- Gradium voices ----
@@ -290,8 +371,9 @@ export class Audio {
       } else src.connect(p).connect(this.voiceGain);
       this.current = this.current || {};
       this.current[channel] = src;
-      // duck music while talking
-      this.musicGain.gain.setTargetAtTime(0.08, this.t, 0.05);
+      // dip the music while someone talks
+      this.talking = true;
+      this.applyMusicGain();
       src.start();
       onStart?.(buf.duration / src.playbackRate.value);
       await new Promise((r) => (src.onended = r));
@@ -300,7 +382,23 @@ export class Audio {
       return false;
     } finally {
       this.voiceBusy[channel] = false;
-      if (!this.voiceBusy.announcer && !this.voiceBusy.enemy) this.musicGain?.gain.setTargetAtTime(0.22, this.t, 0.3);
+      if (!this.voiceBusy.announcer && !this.voiceBusy.enemy) { this.talking = false; this.applyMusicGain(); }
     }
   }
 }
+
+const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+const LEVEL = {
+  step: 60 / 138 / 4,
+  riff: [0, 0, 12, 0, 0, 1, 0, 0, 3, 0, 0, 1, 0, 7, 6, 5,
+         0, 0, 12, 0, 0, 1, 0, 0, 3, 0, 5, 3, 1, 0, -2, -1],
+  accent: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1],
+};
+
+const MENU = {
+  step: 60 / 88 / 2,
+  // Em, C, Am, B, Em, C, G, B  (MIDI notes)
+  chords: [[52, 55, 59], [48, 52, 55], [45, 48, 52], [47, 51, 54], [52, 55, 59], [48, 52, 55], [43, 47, 50], [47, 51, 54]],
+  arp: [0, -1, 1, 2, -1, 1, 2, 1], // chord-tone index per 8th note, -1 = rest
+};

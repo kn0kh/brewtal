@@ -57,14 +57,36 @@ function show(name) {
   if (name === 'title') refreshStatus();
   if (name === 'fame') loadFame();
   if (name === 'options') loadOptions();
+  if (name !== 'game') audio.duck(false);
+  syncMusic();
 }
+
+// ---------------- music ----------------
+// Menus play the menu loop, a running level plays the level riff. Browsers only allow sound after a
+// click or key press, so the first gesture anywhere unlocks audio and starts whatever fits the screen.
+function syncMusic() {
+  if (!audio.ctx) return;
+  if (state.screen === 'game') {
+    if (state.game) audio.startMusic('level', state.level?.roster?.d ? 2 : 1);
+  } else audio.startMusic('menu');
+  updateSoundHint();
+}
+function updateSoundHint() {
+  const hint = $('#sound-hint');
+  if (hint) hint.hidden = audio.ctx?.state === 'running' || !audio.musicOn;
+}
+function unlockAudio() {
+  audio.init().then(() => { syncMusic(); updateSoundHint(); });
+  syncMusic();
+}
+addEventListener('pointerdown', unlockAudio, true);
+addEventListener('keydown', unlockAudio, true);
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]')?.dataset.go;
   if (!go) return;
-  audio.init();
+  if (state.game && go === 'title') stopGame();
   if (go === 'campaign') loadCampaign();
   show(go);
-  if (state.game && go === 'title') stopGame();
 });
 
 async function refreshStatus() {
@@ -252,8 +274,7 @@ function startGame() {
   setResolution(Number(localStorage.getItem('brewtal.res') || 640));
   show('game');
   $('#click-to-play').classList.add('show');
-  audio.stopMusic();
-  audio.startMusic(level.roster?.d ? 2 : 1);
+  audio.duck(!input.locked);
   setTimeout(() => audio.say(level.name + '. Go!', 'announcer', { channel: 'announcer', interrupt: true }), 200);
   state.game.message('WASD move · mouse aim · click fire · E use · Tab map');
   if (level.map.some((r) => r.includes('V'))) state.game.message('Rumour has it a 2FA-secured armory hides on this floor…');
@@ -264,7 +285,7 @@ function startGame() {
 function stopGame() {
   cancelAnimationFrame(raf);
   raf = 0;
-  audio.stopMusic();
+  if (audio.music?.kind === 'level') audio.stopMusic(0.3); // menus switch on their own loop in show()
   telemetry.flush();
 }
 
@@ -277,10 +298,14 @@ function setResolution(w) {
 $('#click-to-play').addEventListener('click', () => { input.lock(); audio.init(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state.screen === 'game' && state.game && !state.dev && raf) pause();
+  if (!audio.ctx) return;
+  if (document.hidden) audio.ctx.suspend();
+  else audio.ctx.resume().then(updateSoundHint).catch(() => {});
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === viewCanvas;
   $('#click-to-play').classList.toggle('show', !locked && state.screen === 'game');
+  if (state.screen === 'game') audio.duck(!locked);
 });
 
 function loop(now) {
@@ -359,22 +384,21 @@ async function handleTalk(down) {
 // ---------------- pause ----------------
 function pause() {
   if (document.pointerLockElement) document.exitPointerLock();
-  audio.ctx?.suspend();
+  audio.duck(true);
   $('#screen-pause').classList.add('active');
   input.enabled = false;
   cancelAnimationFrame(raf);
 }
 function resume() {
   $('#screen-pause').classList.remove('active');
-  audio.ctx?.resume();
   input.enabled = true;
   input.lock();
   lastT = performance.now();
   raf = requestAnimationFrame(loop);
 }
 $('#resume').addEventListener('click', resume);
-$('#restart').addEventListener('click', () => { $('#screen-pause').classList.remove('active'); audio.ctx?.resume(); startGame(); });
-$('#quit').addEventListener('click', () => { $('#screen-pause').classList.remove('active'); audio.ctx?.resume(); stopGame(); state.game = null; show('title'); });
+$('#restart').addEventListener('click', () => { $('#screen-pause').classList.remove('active'); startGame(); });
+$('#quit').addEventListener('click', () => { $('#screen-pause').classList.remove('active'); stopGame(); state.game = null; show('title'); });
 
 // ---------------- intermission ----------------
 function computeScore(g) {
@@ -616,7 +640,7 @@ function loadOptions() {
 }
 $('#opt-sens').addEventListener('input', (e) => { input.sensitivity = Number(e.target.value); localStorage.setItem('brewtal.sens', e.target.value); });
 $('#opt-run').addEventListener('change', (e) => { input.alwaysRun = e.target.checked; localStorage.setItem('brewtal.run', e.target.checked ? '1' : '0'); });
-$('#opt-music').addEventListener('change', (e) => { audio.musicOn = e.target.checked; localStorage.setItem('brewtal.music', e.target.checked ? '1' : '0'); if (!audio.musicOn) audio.stopMusic(); });
+$('#opt-music').addEventListener('change', (e) => { audio.musicOn = e.target.checked; localStorage.setItem('brewtal.music', e.target.checked ? '1' : '0'); if (!audio.musicOn) audio.stopMusic(); else syncMusic(); updateSoundHint(); });
 $('#opt-voice').addEventListener('change', (e) => { audio.voiceOn = e.target.checked; localStorage.setItem('brewtal.voice', e.target.checked ? '1' : '0'); });
 $('#opt-res').addEventListener('change', (e) => localStorage.setItem('brewtal.res', e.target.value));
 audio.musicOn = localStorage.getItem('brewtal.music') !== '0';
