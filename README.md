@@ -4,6 +4,8 @@
 
 Berlin's espresso machines woke up hungry. You are the last barista standing: fight through a Kreuzberg café, the U-Bahn under Alexanderplatz, and a roastery on the Spree, then shut down *La Macchina*, which tests you on every word of the episode.
 
+Live-demo: https://brewtal.onrender.com/
+
 ## The problem
 
 People who move to Germany learn German from apps that mostly test *recognition*: tap the right answer, match the pairs. What they rarely practise is *speaking*: pulling the word out of memory and saying it out loud while under a bit of pressure. That is exactly the skill that fails at the café counter, at the ticket machine, at the Bürgeramt. On top of that, every German noun comes with an article (der, die, das) that has to be learned with it, and getting it wrong is the classic beginner mistake.
