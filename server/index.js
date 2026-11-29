@@ -1,6 +1,6 @@
 // BREWTAL server: static client + API proxy. Keys never leave this process.
 import http from 'node:http';
-import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, stat, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, env } from './env.js';
@@ -44,7 +44,7 @@ const SECURITY_HEADERS = {
 };
 
 // ---------- rate limiting (token bucket per ip+group) ----------
-const LIMITS = { draw: [90, 60], tts: [40, 60], voice: [12, 60], design: [6, 60], auth: [6, 600], events: [240, 60], read: [240, 60], score: [20, 60] };
+const LIMITS = { draw: [90, 60], tts: [60, 60], voice: [12, 60], speak: [60, 60], design: [6, 60], auth: [6, 600], events: [240, 60], read: [240, 60], score: [20, 60] };
 const buckets = new Map();
 function allow(ip, group) {
   const [cap, per] = LIMITS[group] || [120, 60];
@@ -70,7 +70,8 @@ const ok = (res, body) => send(res, 200, body);
 function fail(res, e) {
   const status = e?.status && e.status >= 400 && e.status < 600 ? e.status : 500;
   const msg = e?.expose || status < 500 ? e.message : status === 503 ? e.message : 'Server error';
-  if (status >= 500) console.warn('[error]', e?.message);
+  // Node's fetch says only "fetch failed"; the reason (ENOTFOUND, ECONNRESET, …) is in e.cause
+  if (status >= 500) console.warn('[error]', e?.message, e?.cause ? `(${e.cause.code || e.cause.message || e.cause})` : '');
   send(res, status, { error: msg, code: e?.code });
 }
 
@@ -128,6 +129,35 @@ async function loadLevel(id) {
   return null;
 }
 
+// every level the AI designer has built, newest first, for the "Your AI levels" screen
+async function listGenerated() {
+  let files;
+  try {
+    files = (await readdir(LEVEL_DIR)).filter((f) => /^[a-z0-9-]{2,40}\.json$/i.test(f));
+  } catch {
+    return []; // nothing generated yet
+  }
+  const out = [];
+  for (const f of files) {
+    try {
+      const l = await loadLevel(f.slice(0, -5));
+      if (!l || campaignLevel(l.id)) continue;
+      out.push({
+        id: l.id,
+        name: l.name,
+        subtitle: l.subtitle || '',
+        designer: l.designer || '',
+        words: (l.vocab || []).map((w) => w.de),
+        boss: !!l.roster?.d,
+        created: l.created || Math.round((await stat(path.join(LEVEL_DIR, f))).mtimeMs),
+      });
+    } catch (e) {
+      console.warn('[levels] skipping unreadable', f, e.message);
+    }
+  }
+  return out.sort((a, b) => b.created - a.created);
+}
+
 function status() {
   return {
     espresso: espresso.espressoConfigured(),
@@ -150,6 +180,10 @@ async function api(req, res, url) {
 
   if (p === '/api/status' && m === 'GET') return ok(res, status());
   if (p === '/api/campaign' && m === 'GET') return ok(res, { levels: campaignList() });
+  if (p === '/api/levels' && m === 'GET') {
+    if (!allow(ip, 'read')) return fail(res, { status: 429, message: 'Slow down' });
+    return ok(res, { levels: await listGenerated() });
+  }
 
   let mm;
   if ((mm = p.match(/^\/api\/level\/([A-Za-z0-9-]{2,40})$/)) && m === 'GET') {
@@ -187,6 +221,7 @@ async function api(req, res, url) {
       });
       level.map = generateMap({ seed, w: 36, h: 36, rooms: 10, difficulty: 2, boss });
     }
+    level.created = Date.now();
     await saveLevel(level);
     return ok(res, level);
   }
@@ -235,6 +270,18 @@ async function api(req, res, url) {
       verdict = { score: 3, reply: 'Hah! Words cannot hurt chrome.', emotion: 'smug' };
     }
     return ok(res, { heard, ...verdict, score: Math.max(0, Math.min(10, Math.round(Number(verdict.score) || 0))), reply: String(verdict.reply || '').slice(0, 160) });
+  }
+
+  // learn mode: the player says a monster's word in German. Gradium transcribes it (German model,
+  // with the level's vocabulary as gently boosted keywords); the client grades word and article.
+  if (p === '/api/speak' && m === 'POST') {
+    if (!allow(ip, 'speak')) return fail(res, { status: 429, message: 'Catch your breath first' });
+    if (!voice.voiceConfigured()) return fail(res, { status: 503, message: 'Speech recognition is offline (GRADIUM_API_KEY not set). Press Enter to type the word instead.' });
+    const wav = await readBody(req, 3_000_000, true);
+    const level = await loadLevel(url.searchParams.get('level') || '');
+    const words = [...(level?.vocab || []), ...(level?.bossVocab || [])].map((w) => w.de.split(' ').slice(1).join(' '));
+    const heard = await voice.stt(wav, 'audio/wav', 'de', { keywords: [...new Set(words)] });
+    return ok(res, { heard: heard.slice(0, 200) });
   }
 
   if (p === '/api/stt' && m === 'POST') {

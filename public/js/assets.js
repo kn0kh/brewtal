@@ -31,7 +31,7 @@ export class Assets {
     for (const fn of this.listeners) fn(h, this);
   }
 
-  /** Request a sprite. kind: enemy | item | prop | poster | weapon | face */
+  /** Request a sprite. kind: enemy | item | prop | poster | weapon | face | word */
   get(prompt, kind = 'item', opts = {}) {
     const key = kind + '|' + prompt;
     if (this.handles.has(key)) return this.handles.get(key);
@@ -114,8 +114,10 @@ export class Assets {
     h.cached = res.headers.get('X-Espresso-Cache') === 'hit';
     const svg = await res.text();
     h.svg = svg;
-    const maxDim = { enemy: 256, poster: 256, weapon: 360, face: 112, item: 128, prop: 192 }[h.kind] || 192;
-    const cv = await rasterize(svg, maxDim, h.kind !== 'poster');
+    const maxDim = { enemy: 256, poster: 256, weapon: 360, face: 112, item: 128, prop: 192, word: 128 }[h.kind] || 192;
+    // word pictures are often pale things (a white cup, a fork) on a transparent page: cutting
+    // "paper white" away would erase them, so only cut when the drawing brought its own background
+    const cv = await rasterize(svg, maxDim, h.kind === 'poster' ? false : h.kind === 'word' ? 'auto' : true);
     h.canvas = cv;
     h.tex = canvasToTex(cv);
     h.ready = true;
@@ -138,11 +140,17 @@ export async function rasterize(svgText, maxDim, cutout = true) {
     const ctx = cv.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, w, h);
     if (!cutout) return cv;
-    removeBackground(ctx, w, h);
+    if (cutout !== 'auto' || hasBackdrop(ctx, w, h)) removeBackground(ctx, w, h);
     return autocrop(cv);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** true when the corners are opaque, i.e. the drawing sits on its own background */
+function hasBackdrop(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data;
+  return [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].filter(([x, y]) => d[(y * w + x) * 4 + 3] > 200).length >= 3;
 }
 
 function removeBackground(ctx, w, h) {
@@ -274,7 +282,7 @@ function weaponArt(prompt) {
     c.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 74; y < 102; y += 6) c.fillRect(82, y, 56, 2);
     skin(64, 92, 48, 70); skin(116, 110, 46, 70);
     c.fillStyle = '#4a2a14'; c.beginPath(); c.moveTo(78, 150); c.lineTo(142, 150); c.lineTo(150, 180); c.lineTo(70, 180); c.fill();
-  } else if (/cannon|launcher/.test(prompt)) {
+  } else if (/cannon|launcher|steam/.test(prompt)) {
     const g = c.createLinearGradient(70, 0, 150, 0);
     g.addColorStop(0, '#6e4a12'); g.addColorStop(0.5, '#e0b44c'); g.addColorStop(1, '#6e4a12');
     c.fillStyle = g; c.beginPath(); c.moveTo(88, 4); c.lineTo(132, 4); c.lineTo(150, 130); c.lineTo(70, 130); c.fill();

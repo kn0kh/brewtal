@@ -16,6 +16,7 @@ for (const id of ids) {
   for (const p of Object.values(L.items || {})) prompts.set(p, 'item');
   for (const p of Object.values(L.weapons || {})) prompts.set(p, 'weapon');
   if (L.location) prompts.set(L.location, 'map');
+  for (const w of [...(L.vocab || []), ...(L.bossVocab || [])]) prompts.set(w.draw, 'word');
 }
 for (const p of Object.values(WEAPON_ART)) prompts.set(p, 'weapon');
 

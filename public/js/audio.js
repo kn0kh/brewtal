@@ -5,7 +5,7 @@ export class Audio {
     this.enabled = true;
     this.musicOn = true;
     this.voiceOn = true;
-    this.voiceBusy = { announcer: false, enemy: false };
+    this.voiceBusy = { announcer: false, enemy: false, coach: false };
     this.lastTaunt = 0;
     this.voiceCache = new Map();
     this.ttsAvailable = true;
@@ -49,9 +49,9 @@ export class Audio {
   get t() { return this.ctx.currentTime; }
 
   // ---- building blocks ----
-  noise(dur, { type = 'lowpass', freq = 1200, q = 1, gain = 0.5, freqEnd, attack = 0.002, pan = 0 } = {}) {
+  noise(dur, { type = 'lowpass', freq = 1200, q = 1, gain = 0.5, freqEnd, attack = 0.002, pan = 0, delay = 0 } = {}) {
     if (!this.ctx || !this.enabled) return;
-    const t = this.t;
+    const t = this.t + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     src.loop = true;
@@ -85,6 +85,122 @@ export class Audio {
     o.connect(g).connect(p).connect(this.sfx);
     o.start(t);
     o.stop(t + dur + 0.05);
+  }
+
+  // A throat for death cries: a buzzy source that follows a pitch contour ([fraction of dur, Hz] points),
+  // wobbles (vib, in cents), rattles (flutter: tremolo [rate at start, rate at end, depth 0..1]),
+  // is driven into distortion (grit 0..1) and shaped into a vowel by gliding band-pass formants
+  // ([Hz at start, Hz at end, Q, gain]).
+  cry(dur, { pitch, type = 'sawtooth', formants = [], vib = 0, vibRate = 6, flutter, grit = 0, gain = 0.4, attack = 0.03, delay = 0, pan = 0 } = {}) {
+    if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx, t = this.t + delay, end = t + dur;
+    const oscs = [];
+    const osc = (kind) => { const o = ctx.createOscillator(); o.type = kind; oscs.push(o); return o; };
+    const o = osc(type);
+    o.frequency.setValueAtTime(pitch[0][1], t);
+    for (const [at, f] of pitch.slice(1)) o.frequency.exponentialRampToValueAtTime(f, t + at * dur);
+    if (vib) {
+      const lfo = osc('sine'), depth = ctx.createGain();
+      lfo.frequency.value = vibRate; depth.gain.value = vib;
+      lfo.connect(depth).connect(o.detune);
+    }
+    let src = o;
+    if (grit) {
+      const sh = ctx.createWaveShaper();
+      sh.curve = this.gritCurve(grit);
+      src = src.connect(sh);
+    }
+    if (flutter) {
+      const [r0, r1, depth] = flutter;
+      const lfo = osc('sine'), amt = ctx.createGain(), vca = ctx.createGain();
+      lfo.frequency.setValueAtTime(r0, t); lfo.frequency.linearRampToValueAtTime(r1, end);
+      amt.gain.value = depth / 2; vca.gain.value = 1 - depth / 2;
+      lfo.connect(amt).connect(vca.gain);
+      src = src.connect(vca);
+    }
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(gain, t + attack);
+    env.gain.setValueAtTime(gain, t + Math.max(attack, dur * 0.35));
+    env.gain.exponentialRampToValueAtTime(0.0001, end);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    env.connect(p).connect(this.sfx);
+    if (!formants.length) src.connect(env);
+    for (const [f0, f1, q, g] of formants) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = q;
+      bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, end);
+      const fg = ctx.createGain();
+      fg.gain.value = g;
+      src.connect(bp).connect(fg).connect(env);
+    }
+    for (const n of oscs) { n.start(t); n.stop(end + 0.05); }
+  }
+
+  gritCurve(grit) {
+    this.curves ??= new Map();
+    const k = 1 + grit * 5;
+    if (!this.curves.has(k)) {
+      const c = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) c[i] = Math.tanh(((i / 511.5) - 1) * k) / Math.tanh(k);
+      this.curves.set(k, c);
+    }
+    return this.curves.get(k);
+  }
+
+  /** A body hitting the floor, timed to the end of the death animation. */
+  thud(delay, v, pan) {
+    this.tone(0.2, { type: 'sine', freq: 95, freqEnd: 38, gain: 0.55 * v, delay, pan });
+    this.noise(0.14, { type: 'lowpass', freq: 450, freqEnd: 120, gain: 0.4 * v, delay, pan });
+  }
+
+  /** Struck metal: inharmonic partials of a bar. */
+  clank(delay, base, v, pan) {
+    [1, 2.76, 5.4, 8.93].forEach((m, i) => this.tone(0.35 / (1 + i * 0.6), { type: 'triangle', freq: base * m, gain: 0.16 * v / (1 + i * 0.5), delay, pan }));
+    this.noise(0.04, { type: 'highpass', freq: 2500, gain: 0.25 * v, delay, pan });
+  }
+
+  /**
+   * Death cry, by the monster's voice: grunt (shambler), imp (small shrieker), brute (machine),
+   * boss. Unknown voices get the grunt. Each one is pitched a little differently so a crowd
+   * dying together does not sound like one monster.
+   */
+  monsterDeath(voice, { pan = 0, vol = 1 } = {}) {
+    if (!this.ctx || !this.enabled) return;
+    pan = Math.max(-1, Math.min(1, pan));
+    const v = Math.max(0.05, Math.min(1, vol));
+    const r = 1 + (Math.random() - 0.5) * 0.16;
+    const P = (pts) => pts.map(([at, f]) => [at, f * r]);
+    switch (voice) {
+      case 'imp': // shrill rising shriek with a cackling stutter, then it pops and lets off steam
+        this.cry(0.65, { pitch: P([[0, 900], [0.14, 1700], [0.5, 950], [1, 420]]), formants: [[2600, 1800, 2.5, 1.6], [1200, 900, 3, 1.0]], vib: 90, vibRate: 13, flutter: [22, 9, 0.5], grit: 0.3, gain: 0.45 * v, attack: 0.015, pan });
+        this.tone(0.07, { type: 'square', freq: 260, freqEnd: 70, gain: 0.3 * v, delay: 0.42, pan });
+        this.noise(0.7, { type: 'bandpass', freq: 4500, q: 0.8, freqEnd: 2500, gain: 0.22 * v, attack: 0.02, delay: 0.42, pan });
+        this.thud(0.55, v * 0.6, pan);
+        break;
+      case 'brute': // machine power-down: a stuttering motor winding down, sparks, grinding, metal on the floor
+        this.cry(1.3, { pitch: P([[0, 240], [0.08, 260], [1, 32]]), type: 'square', formants: [[1400, 350, 2.5, 2.2], [3000, 900, 4, 0.8]], flutter: [45, 8, 0.9], grit: 0.8, gain: 0.42 * v, attack: 0.01, pan });
+        for (let i = 0; i < 5; i++) this.noise(0.035, { type: 'highpass', freq: 3500, gain: 0.25 * v, delay: Math.random() * 0.45, pan });
+        this.noise(0.5, { type: 'bandpass', freq: 350, q: 4, freqEnd: 120, gain: 0.3 * v, pan });
+        this.clank(0.55, 410 * r, v, pan);
+        this.thud(0.55, v, pan);
+        break;
+      case 'boss': // huge roar over a sub layer, a blast of steam, a rumble, and the machine crashing down
+        this.cry(2.6, { pitch: P([[0, 95], [0.15, 120], [1, 30]]), formants: [[520, 300, 5, 3.5], [850, 600, 6, 2.5], [1900, 1600, 8, 1.2]], vib: 30, vibRate: 4.5, flutter: [20, 9, 0.5], grit: 0.9, gain: 0.7 * v, attack: 0.06, pan });
+        this.cry(2.4, { pitch: P([[0, 48], [0.15, 60], [1, 20]]), type: 'square', formants: [[300, 200, 3, 3]], flutter: [11, 5, 0.6], grit: 0.5, gain: 0.5 * v, attack: 0.08, pan });
+        this.noise(2.2, { type: 'bandpass', freq: 1800, q: 0.6, freqEnd: 700, gain: 0.4 * v, attack: 0.1, pan });
+        this.noise(1.8, { type: 'lowpass', freq: 900, freqEnd: 50, gain: 0.8 * v, delay: 0.2, pan });
+        this.tone(1.2, { type: 'sine', freq: 60, freqEnd: 25, gain: 0.7 * v, delay: 0.2, pan });
+        this.clank(0.55, 180 * r, v * 1.4, pan);
+        this.clank(0.8, 260 * r, v, pan);
+        this.thud(0.55, v * 1.3, pan);
+        break;
+      default: // grunt: a wet gurgling groan that sinks from "ah" to "oo" as it drops
+        this.cry(1.15, { pitch: P([[0, 150], [0.12, 165], [1, 52]]), formants: [[620, 330, 6, 3.2], [1000, 760, 7, 2.2], [2300, 2100, 9, 1.0]], vib: 35, vibRate: 6, flutter: [32, 14, 0.7], grit: 0.6, gain: 0.55 * v, attack: 0.04, pan });
+        this.noise(0.3, { type: 'lowpass', freq: 1100, freqEnd: 150, gain: 0.35 * v, pan });
+        this.thud(0.55, v, pan);
+    }
   }
 
   // ---- effects ----
@@ -127,10 +243,6 @@ export class Audio {
       case 'enemyPain':
         this.tone(0.18, { type: 'square', freq: 220 + Math.random() * 80, freqEnd: 120, gain: 0.25 * v, pan });
         break;
-      case 'enemyDie':
-        this.tone(0.5, { type: 'sawtooth', freq: 300 + Math.random() * 100, freqEnd: 50, gain: 0.3 * v, pan });
-        this.noise(0.4, { type: 'lowpass', freq: 900, gain: 0.3 * v, freqEnd: 100, pan });
-        break;
       case 'enemySight':
         this.tone(0.35, { type: 'sawtooth', freq: 90, freqEnd: 160, gain: 0.2 * v, pan });
         break;
@@ -171,6 +283,22 @@ export class Audio {
         break;
       case 'noAmmo':
         this.tone(0.05, { type: 'square', freq: 900, gain: 0.1 });
+        break;
+      case 'duden': // learn mode: pages riffle and the word leaves the book with a bright chime
+      case 'dudenWeak': {
+        const k = name === 'duden' ? 1 : 0.6;
+        for (let i = 0; i < 5; i++) this.noise(0.035, { type: 'bandpass', freq: 2200 + i * 500, q: 2, gain: 0.22 * k, delay: i * 0.022 });
+        this.noise(0.32, { type: 'bandpass', freq: 500, q: 0.8, gain: 0.5 * k, freqEnd: 3200, delay: 0.08 });
+        this.tone(0.22, { type: 'triangle', freq: 880, freqEnd: 1760, gain: 0.16 * k, delay: 0.08 });
+        break;
+      }
+      case 'dudenHit': // the word lands like a heavy book slapped shut
+        this.noise(0.1, { type: 'lowpass', freq: 1400, gain: 0.7 * v, freqEnd: 300, pan, attack: 0.001 });
+        this.tone(0.14, { type: 'sine', freq: 150, freqEnd: 60, gain: 0.45 * v, pan });
+        break;
+      case 'dudenNope': // wrong word: the book claps shut with a dull thump, no shot
+        this.noise(0.06, { type: 'lowpass', freq: 900, gain: 0.35, attack: 0.001 });
+        this.tone(0.12, { type: 'square', freq: 120, freqEnd: 80, gain: 0.12 });
         break;
       case 'barrel':
         this.play('explode', { pan, vol });
@@ -389,7 +517,7 @@ export class Audio {
       return false;
     } finally {
       this.voiceBusy[channel] = false;
-      if (!this.voiceBusy.announcer && !this.voiceBusy.enemy) { this.talking = false; this.applyMusicGain(); }
+      if (!Object.values(this.voiceBusy).some(Boolean)) { this.talking = false; this.applyMusicGain(); }
     }
   }
 }

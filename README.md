@@ -1,8 +1,26 @@
 # BREWTAL
 
-**A Doom-style first-person shooter in which every monster, weapon, pickup, wall poster, mission map and end-of-level chart is drawn live by the F13 Espresso API.**
+**Learn German by saying it out loud. A Doom-style shooter where every monster carries a picture of an everyday thing, and you bring it down by saying that thing's German name, der/die/das included.** Every monster, word picture, weapon, poster, map and chart is drawn live by the F13 Espresso API.
 
-Berlin's espresso machines woke up hungry. You are the last barista standing: fight through a Kreuzberg café, the U-Bahn under Alexanderplatz, and a roastery on the Spree, then shut down *La Macchina*.
+Berlin's espresso machines woke up hungry. You are the last barista standing: fight through a Kreuzberg café, the U-Bahn under Alexanderplatz, and a roastery on the Spree, then shut down *La Macchina*, which tests you on every word of the episode.
+
+## The problem
+
+People who move to Germany learn German from apps that mostly test *recognition*: tap the right answer, match the pairs. What they rarely practise is *speaking*: pulling the word out of memory and saying it out loud while under a bit of pressure. That is exactly the skill that fails at the café counter, at the ticket machine, at the Bürgeramt. On top of that, every German noun comes with an article (der, die, das) that has to be learned with it, and getting it wrong is the classic beginner mistake.
+
+## How BREWTAL solves it
+
+| Learning problem | What the game does |
+|---|---|
+| Speaking practice is rare and awkward | Speaking **is** the weapon. Hold **T**, say the word, let go. Gradium transcribes it with its German model in about two seconds. |
+| Recall, not recognition | The monster shows only a **picture** (drawn by Espresso). No word, no multiple choice: you have to produce the German word yourself. |
+| Articles | The right noun with the wrong or missing article only **stuns** the monster. The game shows the word with its article in the standard colour code (**der** blue, **die** red, **das** green), and a native German voice (Gradium *Jule*) says it correctly. |
+| Repetition | Each level has 10 words spread over 15–30 monsters, so every word comes back several times. The final boss is a review exam over all 30 words of the episode. |
+| Relevance | The words fit the place: the café (*die Tasse, der Löffel, das Brötchen*), the U-Bahn (*die Fahrkarte, der Koffer, der Regenschirm*). The **AI level designer** builds a level for any situation you are about to face, such as "a Berlin Bürgeramt waiting room" or "a doctor's waiting room", and Gemini picks the 10 words you will need there. |
+| Knowing what to review | The briefing shows the level's words as flash cards (click to hear them). After the level, a review list marks each word *learned*, *check the article* or *review this one*, and Espresso charts the words you said right. |
+| No microphone, or a noisy room | Press **Enter** and type the word instead, with the same grading. |
+
+In learn mode there are no guns. You hold a **Duden**, and it fires only when you say a word: the word itself flies out in its article's colour and hits the monster. A wrong word leaves the book shut, but the coach says the right word, so the next try lands. There is no ammo or gun to pick up in learn mode. Untick *Learn German* on the campaign screen for the classic shooter with guns.
 
 BREWTAL is an original game in the classic 1993-style "boomer shooter" genre. It is not affiliated with any existing game, and all characters, levels, music and code are its own.
 
@@ -21,12 +39,16 @@ You need Node 22 or newer. There is nothing to install: the server and the clien
 | Key | What it powers | Without it |
 |---|---|---|
 | `ESPRESSO_API_KEY` | all game art | procedural placeholder sprites |
-| `GRADIUM_API_KEY` | voices, mic trash-talk, spoken OTP | silent (subtitles only) |
+| `GRADIUM_API_KEY` | German speech recognition (say the word), the German coach voice, all other voices, spoken OTP | silent; type the words with **Enter** |
 | `VONAGE_API_KEY` / `VONAGE_API_SECRET` | 2FA security doors, verified Hall of Fame | demo mode (code printed in the server log) |
-| `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | AI level designer, boss brain | procedural levels, heuristic boss |
+| `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | AI level designer (map, monsters and the level's 10 German words), boss brain | procedural levels with the café words, heuristic boss |
 
 ### Controls
-**WASD** move · **mouse** aim · **click** fire · **E / Space** use · **1–4** weapons · **wheel / Q** cycle weapons · **Tab** automap · **Shift** walk · **T** (hold) trash-talk the boss · **Esc** pause
+**WASD** move · **mouse** aim · **E / Space** use · **Tab** automap · **Shift** walk · **T** (hold) say the German word above a monster to fire the Duden · **Enter** type it instead · **Esc** pause
+
+Classic mode (*Learn German* off) adds the guns: **click** fire · **1–4** weapons · **wheel / Q** cycle weapons.
+
+With *Learn German* off, holding **T** trash-talks the boss instead (see below).
 
 ## How the Espresso API is used
 
@@ -36,12 +58,13 @@ Espresso turns words into one SVG. BREWTAL asks for every picture the game needs
 |---|---|
 | Monsters | `a small red horned imp shaped like a moka pot with glowing eyes, full body, front view` |
 | Boss | `a giant evil chrome espresso machine monster with angry red eyes, steam pipes and metal claws, front view` |
-| Weapons (first-person) | `a pump-action shotgun held in two hands, seen from behind the shooter, first-person view` |
+| Weapons (first-person) | `a pump-action shotgun pointing straight away from the viewer, seen from directly behind, held in two hands, first-person view` |
+| Word pictures (the vocabulary) | `a blue coffee cup`, `a paper train ticket`, `an open black umbrella` |
 | Pickups and props | `a white first aid kit box with a red cross`, `a red oil barrel with a hazard symbol` |
 | Wall posters (framed on textures) | `the Berlin TV Tower`, `a yellow Berlin U-Bahn train` |
 | HUD portrait | `a cartoon face of a tired barista with a determined look, front view` |
 | Mission briefing map | `map of Berlin with Alexanderplatz marked` |
-| End-of-level chart | `bar chart of monsters defeated in Kaffeehaus Kreuzberg: Bean Zombie 12, Moka Imp 5` |
+| End-of-level chart | `bar chart of German words I said correctly in Kaffeehaus Kreuzberg: die Tasse 2, die Milch 1` (learn mode), `bar chart of monsters defeated in Kaffeehaus Kreuzberg: Bean Zombie 12, Moka Imp 5` (classic) |
 
 **Pipeline** (`public/js/assets.js`):
 1. `GET /api/draw?q=…` goes to the server, which calls Espresso with the key that stays on the server.
@@ -52,6 +75,8 @@ Espresso turns words into one SVG. BREWTAL asks for every picture the game needs
 
 Monster animation comes from one drawing: a mirrored walk cycle, a bob, pain and attack tints, and a squash-and-fade death.
 
+Word pictures are often pale things (a white cup, a fork) drawn on a transparent page, so they skip the paper-white cut-out unless the drawing brings its own background. Each one sits on a flash card with a dark outline that floats over its monster's head, and the same drawings fill the briefing's word cards.
+
 **Server side** (`server/espresso.js`):
 - Drawings are cached on disk by content hash, so every drawing is paid for once.
 - Concurrent requests for the same prompt are de-duplicated.
@@ -60,14 +85,20 @@ Monster animation comes from one drawing: a mirrored walk cycle, a bob, pain and
 
 ## Side challenges
 
-### Gradium: give the monsters a voice, and make the boss listen
+### Gradium: say it in German, and the game listens
+- **Speech is the weapon** (learn mode, `POST /api/speak`): hold **T** and say the word on a monster's card.
+  1. The browser records 24 kHz mono WAV and trims the silence before and after the word, so recognition answers sooner.
+  2. Gradium STT transcribes it with `json_config: {"language": "de", "keywords": {"words": [the level's nouns], "boost": 2}}`. It takes about 2.7 s for a two-second clip.
+  3. The client grades noun and article (`public/js/vocab.js`). It forgives small transcription slips in long nouns, never in short ones (*Bus* is not *Buch*), and handles umlauts and compounds split by the transcript.
+  4. A perfect answer fires the Duden: the word flies out in its article's colour and kills the monster when it lands. The right noun with the wrong or missing article fires a weaker shot that wounds and stuns it. A wrong word enrages the monster and the Duden does not fire. After anything but a perfect answer, *Jule*, Gradium's native German voice, says the word correctly.
 - **TTS voices** (`server/voice.js`, REST `POST /api/speech/tts`, cached WAV):
   - narrator *Warren* reads every mission briefing
   - announcer *Zane* calls out pickups, deaths and checkpoints
   - every monster type has its own voice and taunts: *Blackspar* for grunts, *Elliot* for imps, *Ormgrith* for robots
   - the boss speaks with *Grendel*
+  - the German coach is *Jule* (a native German voice). She says each word on the briefing flash cards and every correction in game.
   - monster lines go through a WebAudio drive and low-shelf chain and are panned to the monster's position
-- **The boss listens and talks back.** During the boss fight, hold **T** and insult it into your microphone:
+- **The boss listens and talks back** (classic mode). During the boss fight, hold **T** and insult it into your microphone:
   1. The browser records 24 kHz mono WAV.
   2. Gradium STT transcribes it (`/api/speech/asr`).
   3. Gemini rates the insult 0–10 and writes the boss's comeback.
@@ -88,9 +119,10 @@ Every campaign level has a **security vault**: an optional armory behind a purpl
 ### Google DeepMind: Gemini in the live core path
 - **AI level designer** (`server/ai.js`):
   - **Design a level with AI** sends your theme to Gemini.
-  - Gemini returns structured JSON (`responseJsonSchema`): level name, briefing, textures, posters, props, three monsters with drawing prompts and taunts, a boss, and an ASCII map in the shared tile legend.
+  - Gemini returns structured JSON (`responseJsonSchema`): level name, briefing, textures, posters, props, **10 German words for that place** (noun with article, English meaning, and a drawing request that can only mean that word), three monsters with drawing prompts and taunts, a boss, and an ASCII map in the shared tile legend.
+  - The words are validated: each needs der/die/das, duplicates are dropped, and if fewer than 4 usable words come back the level falls back to the café words.
   - The map is validated and repaired: borders, a single start, door frames, a reachable exit, a reachable key, and a vault that never blocks the exit.
-  - Espresso then draws every monster Gemini invented.
+  - Espresso then draws every monster and every word picture Gemini invented.
 - **Boss brain**: Gemini judges your spoken trash-talk and writes the boss's reply (see Gradium).
 - **Model**: `GEMINI_MODEL`, default `gemini-4-neon`. Neon always goes first. On a full level it reasons for about 2 minutes (~16k thinking tokens, ~1k output tokens), so the designer allows 5 minutes per call. Only if Neon returns an error does that single request fall back to `gemini-4-hydrogen`, then `gemini-3.8-flash`; the fallback is never remembered for later calls. The briefing screen names the model that actually designed the level.
 
@@ -102,8 +134,9 @@ browser (ES modules, no build)                 server (node:http, zero deps)
 ├─ game.js     player, AI, weapons, doors      ├─ espresso.js  Espresso client + cache + queue
 ├─ assets.js   SVG → cut-out textures          ├─ voice.js     Gradium TTS / STT
 ├─ audio.js    synth SFX, music, voices        ├─ auth.js      Vonage Verify 2FA + HMAC tokens
-├─ hud.js      status bar, automap             ├─ ai.js        Gemini designer / judge
-├─ mic.js      push-to-talk WAV capture        ├─ levels.js    generator, validator, campaign
+├─ hud.js      status bar, automap, word HUD   ├─ ai.js        Gemini designer / judge
+├─ mic.js      push-to-talk WAV capture        ├─ levels.js    generator, validator, campaign + vocabulary
+├─ vocab.js    grades noun + article
 └─ main.js     screens, 2FA dialogs            └─ telemetry.js scores + events (local JSONL)
 ```
 

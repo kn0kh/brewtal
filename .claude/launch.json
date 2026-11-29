@@ -6,6 +6,18 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["server/index.js"],
       "port": 8013
+    },
+    {
+      "name": "brewtal-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["PORT=8023", "node", "server/index.js"],
+      "port": 8023
+    },
+    {
+      "name": "trailer-capture",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["trailer/server.mjs"],
+      "port": 8031
     }
   ]
 }

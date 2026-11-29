@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BREWTAL</title>
-  <meta name="description" content="A Doom-style shooter whose every monster, weapon and poster is drawn live by the F13 Espresso API.">
+  <meta name="description" content="Learn German by saying it out loud: a Doom-style shooter where every monster carries a word picture, drawn live by the F13 Espresso API.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
@@ -17,23 +17,25 @@
     <section id="screen-title" class="screen active">
       <div class="logo">
         <h1>BREW<span>TAL</span></h1>
-        <p class="tag">A Doom-style shooter. Every monster, weapon and picture is drawn live by the F13 Espresso API.</p>
+        <p class="tag">Learn German by saying it out loud. Every monster carries a picture: say its German word, with der, die or das, to bring it down. All art is drawn live by the F13 Espresso API.</p>
       </div>
       <nav class="menu">
         <button data-go="campaign" class="primary">▶ Play campaign</button>
         <button data-go="designer">✦ Design a level with AI</button>
+        <button data-go="levels">▤ Your AI levels</button>
         <button data-go="fame">♛ Hall of Fame</button>
         <a class="btn" href="/stats" target="_blank" rel="noopener">▦ Live stats</a>
         <button data-go="options">⚙ Options</button>
       </nav>
       <div id="integrations" class="chips" aria-label="Integration status"></div>
       <p id="sound-hint" class="sound-hint">🔊 Click anywhere to turn on sound</p>
-      <p class="controls-hint">WASD move · Mouse aim · Click fire · E / Space use · 1-4 weapons · Tab map · T trash-talk the boss · Esc pause</p>
+      <p class="controls-hint">WASD move · Mouse aim · E / Space use · Tab map · <b>T (hold) say the German word to fire your Duden · Enter type it</b> · Esc pause · Classic mode: click fire, 1-4 weapons</p>
     </section>
 
     <!-- CAMPAIGN -->
     <section id="screen-campaign" class="screen">
       <h2>Episode 1: Bean-pocalypse Berlin</h2>
+      <label class="check learn-check"><input type="checkbox" class="learn-toggle"> 🎤 Learn German: no guns, your Duden fires when you say a monster's word (off: classic shooter, T trash-talks the boss)</label>
       <div id="campaign-list" class="cards"></div>
       <div class="row">
         <label>Difficulty
@@ -50,15 +52,29 @@
     <!-- DESIGNER -->
     <section id="screen-designer" class="screen">
       <h2>AI level designer</h2>
-      <p class="muted">Name a place or an idea. <b>Tavily</b> gathers real-world intel, <b>Gemini</b> designs the map, monsters and story, and <b>Espresso</b> draws everything.</p>
+      <p class="muted">Name a place you have to get through in German. <b>Tavily</b> gathers real-world intel, <b>Gemini</b> designs the map, the monsters and the 10 words you will need there, and <b>Espresso</b> draws everything.</p>
       <form id="designer-form" class="designer">
-        <input id="theme" maxlength="200" placeholder="e.g. a haunted Tempelhof airport hangar, the Louvre after closing, a Tokyo ramen shop…" autocomplete="off" required>
+        <input id="theme" maxlength="200" placeholder="e.g. a Berlin Bürgeramt waiting room, a late-night Späti, a doctor's waiting room…" autocomplete="off" required>
         <label class="check"><input type="checkbox" id="boss" checked> Boss fight</label>
         <button class="primary" type="submit">Generate level</button>
       </form>
+      <label class="check learn-check"><input type="checkbox" class="learn-toggle"> 🎤 Learn German in this level</label>
       <div class="examples" id="theme-examples"></div>
       <div id="designer-status" class="status-line" aria-live="polite"></div>
-      <div class="row"><button data-go="title">← Back</button></div>
+      <div class="row"><button data-go="levels">▤ Your AI levels</button><button data-go="title">← Back</button></div>
+    </section>
+
+    <!-- SAVED AI LEVELS -->
+    <section id="screen-levels" class="screen">
+      <h2>Your AI levels</h2>
+      <p class="muted">Every level the AI designer builds is saved here, so you can play it again any time.</p>
+      <label class="check learn-check"><input type="checkbox" class="learn-toggle"> 🎤 Learn German in these levels</label>
+      <div id="levels-list" class="cards"></div>
+      <p id="levels-empty" class="muted" hidden>No levels yet. Design one and it will show up here.</p>
+      <div class="row">
+        <button data-go="designer" class="primary">✦ Design a new level</button>
+        <button data-go="title">← Back</button>
+      </div>
     </section>
 
     <!-- BRIEFING / LOADING -->
@@ -81,6 +97,7 @@
           <figcaption id="brief-map-cap" class="small muted"></figcaption>
         </figure>
       </div>
+      <section id="brief-vocab" class="brief-vocab" hidden></section>
       <h3 class="gallery-title">Live from the Espresso API</h3>
       <div id="gallery" class="gallery"></div>
     </section>
@@ -91,6 +108,7 @@
         <canvas id="view" width="640" height="330"></canvas>
         <canvas id="bar" width="640" height="64"></canvas>
         <div id="click-to-play" class="click-overlay">Click to play</div>
+        <input id="say-box" class="say-box" hidden maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" lang="de" placeholder="der / die / das + word" aria-label="Type the German word with its article">
       </div>
     </section>
 
@@ -110,6 +128,7 @@
       <div class="inter">
         <div>
           <table class="stats" id="inter-stats"></table>
+          <div id="inter-words" class="inter-words" hidden></div>
           <p class="score">SCORE <b id="inter-score">0</b></p>
           <div id="inter-fame" class="fame-box"></div>
           <div class="row">
@@ -120,7 +139,7 @@
         </div>
         <figure>
           <img id="inter-chart" alt="Chart of this run, drawn by Espresso">
-          <figcaption class="small muted">Your run, charted by the Espresso API</figcaption>
+          <figcaption class="small muted" id="inter-chart-cap">Your run, charted by the Espresso API</figcaption>
         </figure>
         <div>
           <h3>Leaderboard <span class="muted small" id="inter-lb-backend"></span></h3>
