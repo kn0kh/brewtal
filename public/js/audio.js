@@ -5,7 +5,7 @@ export class Audio {
     this.enabled = true;
     this.musicOn = true;
     this.voiceOn = true;
-    this.voiceBusy = { announcer: false, enemy: false };
+    this.voiceBusy = { announcer: false, enemy: false, coach: false };
     this.lastTaunt = 0;
     this.voiceCache = new Map();
     this.ttsAvailable = true;
@@ -389,7 +389,7 @@ export class Audio {
       return false;
     } finally {
       this.voiceBusy[channel] = false;
-      if (!this.voiceBusy.announcer && !this.voiceBusy.enemy) { this.talking = false; this.applyMusicGain(); }
+      if (!Object.values(this.voiceBusy).some(Boolean)) { this.talking = false; this.applyMusicGain(); }
     }
   }
 }

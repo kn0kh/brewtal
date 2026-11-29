@@ -143,3 +143,36 @@ dialog.door h3 { color: #e3b8ff; }
 .sound-hint { color: var(--crema); font-family: var(--font); font-size: 12px; margin-top: 14px; animation: pulse 1.6s ease-in-out infinite; }
 .sound-hint[hidden] { display: none; }
 @keyframes pulse { 50% { opacity: .45; } }
+
+/* learn mode: German words (article colour code: der blue, die red, das green) */
+.art-der { color: #5aa9ff; }
+.art-die { color: #ff6b6b; }
+.art-das { color: #5fd08a; }
+.learn-check { margin: 0 0 16px; font-size: 13px; color: var(--crema); }
+.brief-vocab { margin-top: 28px; }
+.brief-vocab[hidden], .inter-words[hidden] { display: none; }
+.brief-vocab p { margin: 0 0 12px; max-width: 820px; }
+.vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.vocab-card { background: #f4efe4; color: #1d110a; border: 2px solid var(--line); padding: 10px 8px 8px; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.vocab-card:hover { background: #fffaf0; border-color: var(--crema); }
+.vocab-card canvas { width: 100%; max-width: 96px; aspect-ratio: 1; object-fit: contain; }
+.vocab-card .de { font-family: var(--font); font-size: 14px; font-weight: 700; }
+.vocab-card .art-der { color: #1f66c2; }
+.vocab-card .art-die { color: #c4232f; }
+.vocab-card .art-das { color: #1f8a4c; }
+.vocab-card .en { font-size: 16px; color: #6b5440; }
+.say-box { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); width: min(360px, 80%); font-size: 18px; text-align: center; background: rgba(13,7,3,.92); border-color: var(--crema); }
+.say-box[hidden] { display: none; }
+.inter-words { margin-top: 14px; }
+.word-review { list-style: none; margin: 0; padding: 0; }
+.word-review li { display: grid; grid-template-columns: 22px auto 1fr; column-gap: 8px; align-items: baseline; padding: 4px 2px; border-bottom: 1px dashed #3a2616; cursor: pointer; }
+.word-review li:hover { background: #1f130b; }
+.word-review .icon { font-family: var(--font); font-size: 14px; }
+.word-review .de { font-family: var(--font); font-size: 13px; }
+.word-review .en { color: var(--muted); font-size: 17px; }
+.word-review .note { grid-column: 2 / -1; color: var(--crema-dim); font-size: 15px; }
+.word-review .ok .icon { color: #5fd08a; }
+.word-review .half .icon { color: #ffb347; }
+.word-review .bad .icon { color: #ff6b6b; }
+.word-review .none .icon { color: var(--muted); }
+.designer + .learn-check { margin: 12px 0 0; }

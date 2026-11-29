@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["server/index.js"],
       "port": 8013
+    },
+    {
+      "name": "brewtal-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["PORT=8023", "node", "server/index.js"],
+      "port": 8023
     }
   ]
 }

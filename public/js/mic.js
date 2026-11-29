@@ -49,8 +49,27 @@ export class Mic {
     const all = new Float32Array(n);
     let o = 0;
     for (const c of this.chunks) { all.set(c, o); o += c.length; }
-    return encodeWav(resample(all, this.ctx.sampleRate, 24000), 24000);
+    return encodeWav(resample(trimSilence(all, this.ctx.sampleRate), this.ctx.sampleRate, 24000), 24000);
   }
+}
+
+// Cut the quiet lead-in and tail of a push-to-talk clip (keeping a little padding):
+// speech-to-text answers sooner when it gets less silence.
+function trimSilence(data, rate) {
+  const win = Math.round(rate * 0.01);
+  let peak = 0;
+  for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  const thr = Math.max(0.012, peak * 0.1);
+  let first = -1, last = -1;
+  for (let s = 0; s + win <= data.length; s += win) {
+    let e = 0;
+    for (let i = s; i < s + win; i++) e = Math.max(e, Math.abs(data[i]));
+    if (e > thr) { if (first < 0) first = s; last = s + win; }
+  }
+  if (first < 0) return data;
+  const pad = Math.round(rate * 0.2);
+  const a = Math.max(0, first - pad), b = Math.min(data.length, last + pad);
+  return b - a >= rate * 0.3 ? data.subarray(a, b) : data;
 }
 
 function resample(data, from, to) {

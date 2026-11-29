@@ -7,7 +7,7 @@ import path from 'node:path';
 import { ROOT, env } from './env.js';
 
 const LOCAL_DIR = path.join(ROOT, 'cache', 'telemetry');
-const EVENTS = new Set(['shot', 'hit', 'kill', 'death', 'damage', 'pickup', 'level_start', 'level_end', 'door', 'secret', 'trash_talk', 'boss_seen']);
+const EVENTS = new Set(['shot', 'hit', 'kill', 'death', 'damage', 'pickup', 'level_start', 'level_end', 'door', 'secret', 'trash_talk', 'boss_seen', 'vocab']);
 let ready = null;
 let lastError = null;
 

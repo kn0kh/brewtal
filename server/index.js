@@ -44,7 +44,7 @@ const SECURITY_HEADERS = {
 };
 
 // ---------- rate limiting (token bucket per ip+group) ----------
-const LIMITS = { draw: [90, 60], tts: [40, 60], voice: [12, 60], design: [6, 60], auth: [6, 600], events: [240, 60], read: [240, 60], score: [20, 60] };
+const LIMITS = { draw: [90, 60], tts: [60, 60], voice: [12, 60], speak: [60, 60], design: [6, 60], auth: [6, 600], events: [240, 60], read: [240, 60], score: [20, 60] };
 const buckets = new Map();
 function allow(ip, group) {
   const [cap, per] = LIMITS[group] || [120, 60];
@@ -235,6 +235,18 @@ async function api(req, res, url) {
       verdict = { score: 3, reply: 'Hah! Words cannot hurt chrome.', emotion: 'smug' };
     }
     return ok(res, { heard, ...verdict, score: Math.max(0, Math.min(10, Math.round(Number(verdict.score) || 0))), reply: String(verdict.reply || '').slice(0, 160) });
+  }
+
+  // learn mode: the player says a monster's word in German. Gradium transcribes it (German model,
+  // with the level's vocabulary as gently boosted keywords); the client grades word and article.
+  if (p === '/api/speak' && m === 'POST') {
+    if (!allow(ip, 'speak')) return fail(res, { status: 429, message: 'Catch your breath first' });
+    if (!voice.voiceConfigured()) return fail(res, { status: 503, message: 'Speech recognition is offline (GRADIUM_API_KEY not set). Press Enter to type the word instead.' });
+    const wav = await readBody(req, 3_000_000, true);
+    const level = await loadLevel(url.searchParams.get('level') || '');
+    const words = [...(level?.vocab || []), ...(level?.bossVocab || [])].map((w) => w.de.split(' ').slice(1).join(' '));
+    const heard = await voice.stt(wav, 'audio/wav', 'de', { keywords: [...new Set(words)] });
+    return ok(res, { heard: heard.slice(0, 200) });
   }
 
   if (p === '/api/stt' && m === 'POST') {

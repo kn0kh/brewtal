@@ -4,7 +4,8 @@ import { Assets } from './assets.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { Game } from './game.js';
-import { drawWeapon, drawOverlay, drawStatusBar, drawAutomap } from './hud.js';
+import { drawWeapon, drawOverlay, drawStatusBar, drawAutomap, drawLearn } from './hud.js';
+import { splitWord } from './vocab.js';
 import { api, Telemetry } from './net.js';
 import { Mic } from './mic.js';
 
@@ -36,7 +37,26 @@ const state = {
   talkBusy: false,
   lastTalk: -99,
   lastResult: null,
+  // learn mode (default): every monster carries a picture; say its German word to fight it
+  learn: localStorage.getItem('brewtal.learn') !== '0',
 };
+
+// ---------------- learn mode toggle (campaign + designer screens) ----------------
+const learnToggles = document.querySelectorAll('.learn-toggle');
+for (const box of learnToggles) {
+  box.checked = state.learn;
+  box.addEventListener('change', (e) => {
+    state.learn = e.target.checked;
+    localStorage.setItem('brewtal.learn', state.learn ? '1' : '0');
+    for (const b of learnToggles) b.checked = state.learn;
+  });
+}
+
+/** "die Tasse" with its article in the learner's colour code: der blue, die red, das green */
+function wordEl(de, tag = 'span') {
+  const { article, noun } = splitWord(de);
+  return el(tag, { class: 'de' }, el('span', { class: 'art art-' + article, text: article }), ' ' + noun);
+}
 
 const assets = new Assets();
 const audio = new Audio();
@@ -102,10 +122,10 @@ async function refreshStatus() {
   }
   const s = state.status;
   const chips = [
-    ['Espresso API · art', s.espresso, 'every sprite, poster, map and chart'],
-    ['Gradium · voices', s.gradium, 'narrator, monsters, trash-talk'],
+    ['Espresso API · art', s.espresso, 'every sprite, word picture, poster, map and chart'],
+    ['Gradium · German speech', s.gradium, 'hears the German words you say, German coach voice, narrator, monsters'],
     ['Vonage · 2FA', s.vonage, 'security doors + Hall of Fame'],
-    ['Gemini' + (s.geminiModel ? ' · ' + s.geminiModel : ''), s.gemini, 'level designer + boss brain'],
+    ['Gemini' + (s.geminiModel ? ' · ' + s.geminiModel : ''), s.gemini, 'level designer (map, monsters, the words you need there) + boss brain'],
   ];
   if (s.tavily) chips.push(['Tavily · intel', true, 'real-world intel']);
   if (s.clickhouse) chips.push(['ClickHouse · stats', true, 'telemetry']);
@@ -124,7 +144,8 @@ async function loadCampaign() {
 $('#difficulty').addEventListener('change', (e) => (state.difficulty = e.target.value));
 
 // ---------------- AI designer ----------------
-const EXAMPLES = ['a haunted Tempelhof airport hangar', 'the Louvre after closing time', 'a Tokyo ramen shop at 3am', 'an Antarctic research station', 'the Colosseum in ancient Rome', 'a Hamburg container port in a storm'];
+// everyday places a newcomer has to get through in German first, then a couple of wild ones
+const EXAMPLES = ['a Berlin Bürgeramt waiting room', 'a late-night Späti in Neukölln', "a doctor's waiting room", 'a bakery in Prenzlauer Berg at dawn', 'a flat viewing in Wedding', 'a supermarket checkout', 'a haunted Tempelhof airport hangar'];
 $('#theme-examples').replaceChildren(...EXAMPLES.map((t) => el('button', { type: 'button', text: t, onclick: () => { $('#theme').value = t; } })));
 $('#designer-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -183,7 +204,34 @@ function requestLevelAssets(level) {
   const usedItems = new Set(level.map.join('').split('').filter((c) => level.items[c]));
   usedItems.add('m');
   for (const c of usedItems) hs.push(assets.get(level.items[c], c === 'o' ? 'prop' : 'item'));
+  if (state.learn) for (const w of level.vocab || []) hs.push(assets.get(w.draw, 'word'));
   return hs;
+}
+
+// briefing: the words of this level as flash cards (picture, word with coloured article, English). Click to hear.
+function renderVocab(level) {
+  const box = $('#brief-vocab');
+  const words = state.learn ? level.vocab || [] : [];
+  box.hidden = !words.length;
+  if (!words.length) return;
+  const grid = el('div', { class: 'vocab-grid' });
+  for (const w of words) {
+    const h = assets.get(w.draw, 'word');
+    const view = document.createElement('canvas');
+    const paint = () => {
+      view.width = h.canvas.width; view.height = h.canvas.height;
+      view.getContext('2d').drawImage(h.canvas, 0, 0);
+    };
+    paint();
+    if (!h.ready) h.listeners.push(paint);
+    grid.append(el('button', { type: 'button', class: 'vocab-card', title: 'Hear it: ' + w.de, onclick: () => audio.say(w.de, 'coach', { channel: 'coach', interrupt: true }) },
+      view, wordEl(w.de), el('span', { class: 'en', text: w.en })));
+    audio.preloadVoice(w.de, 'coach');
+  }
+  box.replaceChildren(
+    el('h3', { text: 'Your words for this level' }),
+    el('p', { class: 'muted small', text: 'Click a card to hear it. In the level, hold T and say the word of the picture above a monster, with der, die or das. Right word and article kills it. No microphone? Press Enter and type it.' }),
+    grid);
 }
 
 let unsubGallery = null;
@@ -216,8 +264,9 @@ function openBriefing(level) {
     img.onload = () => (cap.textContent = 'Espresso: "' + level.location + '"');
     img.onerror = () => (cap.textContent = 'Map unavailable');
   } else img.hidden = true;
-  // asset gallery
+  // asset gallery (level art first: the word pictures queue behind it)
   const handles = requestLevelAssets(level);
+  renderVocab(level);
   // weapons & items needed in game are requested by Game too (same handles)
   const gallery = $('#gallery');
   const tiles = new Map();
@@ -257,7 +306,11 @@ function openBriefing(level) {
   // heatmap from ClickHouse
   api('/api/heatmap?level=' + encodeURIComponent(level.id)).then((r) => { state.heat = r.cells || []; state.heatBackend = r.backend; }).catch(() => (state.heat = []));
 }
-$('#brief-start').addEventListener('click', () => startGame());
+$('#brief-start').addEventListener('click', () => {
+  // ask for the microphone now, on a click, rather than mid-fight
+  if (state.learn && state.status.gradium) mic.ensure();
+  startGame();
+});
 
 // ---------------- game ----------------
 let raf = 0;
@@ -270,7 +323,7 @@ function startGame() {
   telemetry.setLevel(level.id);
   const ghosts = state.heat.filter((c) => c.event === 'death').slice(0, 30);
   state.game = new Game({
-    level, assets, audio, difficulty: state.difficulty, telemetry, ghostDeaths: ghosts,
+    level, assets, audio, difficulty: state.difficulty, telemetry, ghostDeaths: ghosts, learn: state.learn,
     onEnd: (why) => (why === 'complete' ? levelComplete() : startGame()),
     onSecurityDoor: (door) => openCheckpoint(door),
   });
@@ -278,10 +331,13 @@ function startGame() {
   state.showMap = false;
   setResolution(Number(localStorage.getItem('brewtal.res') || 640));
   show('game');
-  $('#click-to-play').classList.add('show');
+  // restarting after death keeps pointer lock, so no pointerlockchange will come along to hide this
+  $('#click-to-play').classList.toggle('show', !input.locked);
   audio.duck(!input.locked);
   setTimeout(() => audio.say(level.name + '. Go!', 'announcer', { channel: 'announcer', interrupt: true }), 200);
   state.game.message('WASD move · mouse aim · click fire · E use · Tab map');
+  if (state.game.learn) state.game.message("Say a monster's German word with its article: hold T.");
+  state.lastResult = null;
   if (level.map.some((r) => r.includes('V'))) state.game.message('Rumour has it a 2FA-secured armory hides on this floor…');
   lastT = performance.now();
   raf = requestAnimationFrame(loop);
@@ -290,6 +346,7 @@ function startGame() {
 function stopGame() {
   cancelAnimationFrame(raf);
   raf = 0;
+  closeSayBox();
   if (audio.music?.kind === 'level') audio.stopMusic(0.3); // menus switch on their own loop in show()
   telemetry.flush();
 }
@@ -322,7 +379,8 @@ function loop(now) {
   const inp = input.frame();
   if (inp.pause && state.screen === 'game') { pause(); return; }
   if (inp.map) state.showMap = !state.showMap;
-  handleTalk(inp.talk);
+  if (g.learn) handleSpeak(inp.talk);
+  else handleTalk(inp.talk);
   // without pointer lock, keep the world frozen (except for dead-state restart)
   if (input.locked || g.player.dead || state.dev) g.update(dt, inp);
   const cam = g.camera();
@@ -330,14 +388,14 @@ function loop(now) {
   const ctx = renderer.ctx;
   const W = renderer.W, H = renderer.H;
   drawWeapon(ctx, g, W, H);
-  const canTalk = !!(g.boss && g.bossAwake && g.boss.state !== 'dead' && g.boss.state !== 'dying');
+  const canTalk = !g.learn && !!(g.boss && g.bossAwake && g.boss.state !== 'dead' && g.boss.state !== 'dying');
   drawOverlay(ctx, g, W, H, { canTalk, talking: state.talking });
-  if (state.talkBusy) {
+  if (g.learn) drawLearn(ctx, g, W, H, { talking: state.talking, busy: state.talkBusy, last: state.lastResult, typing: state.typing });
+  else if (state.talkBusy) {
     ctx.font = '12px Silkscreen, monospace';
     ctx.fillStyle = '#ffb347';
     ctx.fillText('Gradium is listening… Gemini is judging…', 10, H - 70);
-  }
-  if (state.lastResult && g.time - state.lastResult.t < 5) {
+  } else if (state.lastResult && g.time - state.lastResult.t < 5) {
     ctx.font = '12px Silkscreen, monospace';
     ctx.fillStyle = '#9fd3ff';
     ctx.fillText(`You: "${state.lastResult.heard.slice(0, 60)}"  →  ${state.lastResult.score}/10`, 10, H - 70);
@@ -386,6 +444,78 @@ async function handleTalk(down) {
   }
 }
 
+// ---------------- learn mode: say (or type) the word ----------------
+// Hold T, say "die Tasse", release: Gradium transcribes it in German and the game grades word + article.
+async function handleSpeak(down) {
+  const g = state.game;
+  if (down && !state.talking && !state.talkBusy && !g.player.dead) {
+    if (!state.status.gradium) {
+      if (g.time - (state.talkMsgT || -9) > 3) { g.message('Speech recognition is offline: press Enter and type the word.'); state.talkMsgT = g.time; }
+      return;
+    }
+    if (!mic.stream) {
+      // first press without permission yet: ask, and let the next press record
+      if (state.micAsking) return;
+      state.micAsking = true;
+      const okMic = await mic.ensure();
+      state.micAsking = false;
+      g.message(okMic ? 'Microphone on. Hold T while you say the word.' : 'No microphone: press Enter and type the word instead.');
+      return;
+    }
+    state.talking = true;
+    state.focusId = g.focusEnemy()?.id ?? -1;
+    mic.start();
+  } else if (!down && state.talking) {
+    state.talking = false;
+    const wav = mic.stop();
+    if (!wav) { g.message('Hold T while you say the word.'); return; }
+    state.talkBusy = true;
+    const focusId = state.focusId;
+    try {
+      const r = await api('/api/speak?level=' + encodeURIComponent(state.level.id), { method: 'POST', body: wav, raw: true });
+      if (state.game !== g) return; // level restarted meanwhile
+      const res = g.applySpeech(r.heard || '', focusId);
+      state.lastResult = { heard: r.heard || '', ...res, t: g.time };
+    } catch (e) {
+      g.message('Speech failed: ' + e.message);
+    } finally {
+      state.talkBusy = false;
+    }
+  }
+}
+
+// typing fallback (no mic, noisy room, or just practising spelling): Enter opens a box over the view
+const sayBox = $('#say-box');
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Enter' || state.screen !== 'game' || !state.game?.learn || state.typing) return;
+  if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  state.typing = true;
+  state.focusId = state.game.focusEnemy()?.id ?? -1;
+  sayBox.value = '';
+  sayBox.hidden = false;
+  sayBox.focus();
+});
+sayBox.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter') {
+    e.preventDefault();
+    const text = sayBox.value.trim();
+    closeSayBox();
+    const g = state.game;
+    if (text && g) {
+      const res = g.applySpeech(text, state.focusId, { typed: true });
+      state.lastResult = { heard: text, typed: true, ...res, t: g.time };
+    }
+  } else if (e.code === 'Escape') closeSayBox();
+});
+sayBox.addEventListener('blur', () => closeSayBox());
+function closeSayBox() {
+  if (!state.typing) return;
+  state.typing = false;
+  sayBox.hidden = true;
+  sayBox.blur();
+}
+
 // ---------------- pause ----------------
 function pause() {
   if (document.pointerLockElement) document.exitPointerLock();
@@ -410,7 +540,7 @@ function computeScore(g) {
   const s = g.stats;
   const acc = s.shots ? s.hits / s.shots : 0;
   const mult = { easy: 0.7, normal: 1, hard: 1.5 }[state.difficulty] || 1;
-  const score = Math.round((s.kills * 100 + s.items * 25 + Math.max(0, 600 - g.time) * 4 + acc * 600 + g.player.health * 3) * mult);
+  const score = Math.round((s.kills * 100 + s.items * 25 + Math.max(0, 600 - g.time) * 4 + acc * 600 + g.player.health * 3 + s.words.perfect * 150 + s.words.close * 50) * mult);
   return { score, acc };
 }
 
@@ -431,19 +561,48 @@ async function levelComplete() {
     ['Damage taken', s.damageTaken],
     ['Difficulty', state.difficulty],
   ];
+  if (g.learn) rows.unshift(['Words said right', s.words.perfect], ['Almost (article)', s.words.close], ['Missed', s.words.missed]);
   $('#inter-stats').replaceChildren(...rows.map(([a, b]) => el('tr', {}, el('td', { text: a }), el('td', { text: String(b) }))));
   $('#inter-score').textContent = score;
   state.lastRun = { level: level.id, levelName: level.name, score, kills: s.kills, totalKills: s.totalKills, items: s.items, time: g.time, accuracy: acc, difficulty: state.difficulty };
-  audio.say(`Level complete. Score: ${score}.`, 'announcer', { channel: 'announcer', interrupt: true });
-  // Espresso draws the chart of this run
+  renderWordReview(g);
+  audio.say(g.learn ? `Level complete. You said ${s.words.perfect} German words right. Score: ${score}.` : `Level complete. Score: ${score}.`, 'announcer', { channel: 'announcer', interrupt: true });
+  // Espresso draws the chart of this run: words practised in learn mode, monsters otherwise
+  const said = g.learn ? [...g.wordStats.values()].filter((w) => w.perfect + w.close > 0) : [];
   const parts = Object.entries(s.killsByType).map(([k, v]) => `${k} ${v}`);
-  const chartReq = parts.length ? `bar chart of monsters defeated in ${level.name}: ${parts.join(', ')}` : `bar chart of my run in ${level.name}: kills ${s.kills}, items ${s.items}, seconds ${Math.round(g.time)}`;
-  $('#inter-chart').src = '/api/draw?q=' + encodeURIComponent(chartReq);
+  const chartReq = said.length
+    ? `bar chart of German words I said correctly in ${level.name}: ${fitList(said.map((w) => `${w.word.de} ${w.perfect}`), 200)}`
+    : parts.length ? `bar chart of monsters defeated in ${level.name}: ${parts.join(', ')}` : `bar chart of my run in ${level.name}: kills ${s.kills}, items ${s.items}, seconds ${Math.round(g.time)}`;
+  $('#inter-chart').src = '/api/draw?q=' + encodeURIComponent(chartReq.slice(0, 290));
+  $('#inter-chart-cap').textContent = said.length ? 'Your German, charted by the Espresso API' : 'Your run, charted by the Espresso API';
   $('#inter-next').hidden = !level.next;
   $('#inter-next').onclick = () => startLevel(level.next);
   $('#inter-retry').onclick = () => startGame();
   renderFameBox();
   loadLeaderboard(level.id);
+}
+
+// join as many "label value" entries as fit, so a long list never gets cut mid-entry
+function fitList(parts, max) {
+  const out = [];
+  for (const p of parts) { if ((out.join(', ') + ', ' + p).length > max) break; out.push(p); }
+  return out.join(', ');
+}
+
+// every word the level asked for: learned (said right), almost (article), to review (missed or never said)
+function renderWordReview(g) {
+  const box = $('#inter-words');
+  if (!g.learn) { box.hidden = true; return; }
+  box.hidden = false;
+  const rows = [...g.wordStats.values()].sort((a, b) => (a.perfect > 0) - (b.perfect > 0) || b.missed + b.close - (a.missed + a.close));
+  const verdict = (w) => (w.perfect && !w.missed && !w.close ? ['✔', 'ok', 'learned'] : w.perfect ? ['½', 'half', 'got it in the end'] : w.close ? ['½', 'half', 'check the article'] : w.missed ? ['✘', 'bad', 'review this one'] : ['·', 'none', 'not tried']);
+  box.replaceChildren(
+    el('h3', { text: 'Your words' }),
+    el('ul', { class: 'word-review' }, ...rows.map((w) => {
+      const [icon, cls, note] = verdict(w);
+      return el('li', { class: cls, title: 'Click to hear it', onclick: () => audio.say(w.word.de, 'coach', { channel: 'coach', interrupt: true }) },
+        el('span', { class: 'icon', text: icon }), wordEl(w.word.de), el('span', { class: 'en', text: w.word.en }), el('span', { class: 'note', text: note }));
+    })));
 }
 
 async function loadLeaderboard(levelId) {

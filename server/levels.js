@@ -421,12 +421,73 @@ export const ITEM_ART = {
   k: 'a blue plastic keycard',
   o: 'a red oil barrel with a hazard symbol',
 };
+// Espresso draws guns side-on unless told the barrel points away from the viewer
+// (for the launcher only "barrel pointing straight up" gets it off its side)
 export const WEAPON_ART = {
-  pistol: 'a black pistol held in a hand, seen from behind the shooter, first-person view',
-  shotgun: 'a pump-action shotgun held in two hands, seen from behind the shooter, first-person view',
-  launcher: 'a brass steampunk cannon held in two hands, seen from behind the shooter, first-person view',
+  pistol: "rear view of a black handgun aimed forward into the distance, only the back of the gun and the shooter's hand visible",
+  shotgun: 'a pump-action shotgun pointing straight away from the viewer, seen from directly behind, held in two hands, first-person view',
+  launcher: 'a brass steampunk steam gun held in two hands, barrel pointing straight up, seen from directly behind, first-person view',
 };
 export const HERO_FACE = 'a cartoon face of a tired barista with a determined look, front view';
+
+// ---------- vocabulary (learn mode: say the German word to fight) ----------
+// Each word: [German with its article, English, Espresso drawing request for the thing alone].
+// Every pick is a concrete everyday noun a newcomer to Berlin needs, and one picture can only mean one word.
+const ARTICLE = /^(der|die|das) \S/;
+export function cleanVocab(list, max = 14) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const [de, en, draw] = Array.isArray(raw) ? raw : [raw?.de, raw?.en, raw?.draw];
+    const clean = (s, n) => String(s || '').replace(/<[^>]*>/g, '').replace(/[<>"\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const w = { de: clean(de, 40), en: clean(en, 40), draw: clean(draw, 120) };
+    w.de = w.de.replace(/^(Der|Die|Das) /, (a) => a.toLowerCase());
+    if (!ARTICLE.test(w.de) || !w.en || w.draw.length < 3 || seen.has(w.de.toLowerCase())) continue;
+    seen.add(w.de.toLowerCase());
+    out.push(w);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+const VOCAB = {
+  cafe: [
+    ['die Tasse', 'cup', 'a blue coffee cup'],
+    ['der Löffel', 'spoon', 'a metal teaspoon'],
+    ['die Gabel', 'fork', 'a metal fork'],
+    ['das Messer', 'knife', 'a table knife'],
+    ['der Teller', 'plate', 'a dinner plate with a blue rim'],
+    ['das Glas', 'glass', 'an empty drinking glass'],
+    ['die Milch', 'milk', 'a carton of milk'],
+    ['das Brötchen', 'bread roll', 'a crusty bread roll'],
+    ['der Kuchen', 'cake', 'a chocolate cake'],
+    ['der Stuhl', 'chair', 'a wooden chair'],
+  ],
+  transit: [
+    ['die Fahrkarte', 'ticket', 'a paper train ticket'],
+    ['der Zug', 'train', 'a red passenger train'],
+    ['die Uhr', 'clock', 'a round wall clock'],
+    ['der Koffer', 'suitcase', 'a brown suitcase'],
+    ['der Rucksack', 'backpack', 'a blue backpack'],
+    ['das Fahrrad', 'bicycle', 'a red bicycle'],
+    ['der Schlüssel', 'key', 'a metal door key'],
+    ['das Handy', 'mobile phone', 'a smartphone'],
+    ['der Regenschirm', 'umbrella', 'an open black umbrella'],
+    ['der Bus', 'bus', 'a yellow city bus'],
+  ],
+  workshop: [
+    ['der Hammer', 'hammer', 'a hammer'],
+    ['die Schere', 'scissors', 'a pair of scissors'],
+    ['die Lampe', 'lamp', 'a desk lamp'],
+    ['der Eimer', 'bucket', 'a metal bucket'],
+    ['die Leiter', 'ladder', 'a wooden ladder'],
+    ['die Kerze', 'candle', 'a lit candle'],
+    ['die Waage', 'scale', 'a kitchen scale'],
+    ['der Topf', 'cooking pot', 'a cooking pot'],
+    ['die Säge', 'saw', 'a hand saw'],
+    ['der Besen', 'broom', 'a broom'],
+  ],
+};
 
 // ---------- the built-in campaign ----------
 const CAMPAIGN = [
@@ -440,10 +501,11 @@ const CAMPAIGN = [
     textures: { wall1: 'redbrick', wall2: 'wood', wall3: 'graffiti', floor: 'checker', ceiling: 'wood', light: 0.95 },
     posters: ['a cup of cappuccino with latte art', 'the Berlin TV Tower', 'a vintage espresso machine', 'a coffee bean', 'the Oberbaum Bridge in Berlin'],
     props: ['a potted monstera plant', 'a wooden café table with two chairs'],
+    vocab: VOCAB.cafe,
     roster: {
-      a: { name: 'Bean Zombie', look: 'a shambling green zombie wearing a dirty brown barista apron, full body, front view', behavior: 'melee', toughness: 1, voice: 'grunt', taunts: ['Decaf... for you...', 'One more shot...', 'Join the morning rush!'] },
-      b: { name: 'Moka Imp', look: 'a small red horned imp shaped like a moka pot with glowing eyes, full body, front view', behavior: 'caster', toughness: 1, voice: 'imp', taunts: ['Too hot to handle!', 'I will boil you alive!', 'Feel the pressure!'] },
-      c: { name: 'Grinder Bot', look: 'a menacing grey robot built from a coffee grinder with glowing red eyes, full body, front view', behavior: 'shooter', toughness: 2, voice: 'brute', taunts: ['Grinding you down.', 'Target acquired. Medium roast.', 'Resistance is fine ground.'] },
+      a: { name: 'Bean Zombie', look: 'a shambling green zombie wearing a dirty brown barista apron, full body, front view', behavior: 'melee', toughness: 1, voice: 'grunt', taunts: ['Your friends screamed... then they stopped.', 'I can hear your heart... so loud...', 'Lie down... it only hurts at first...'] },
+      b: { name: 'Moka Imp', look: 'a small red horned imp shaped like a moka pot with glowing eyes, full body, front view', behavior: 'caster', toughness: 1, voice: 'imp', taunts: ['Run, run! I love it when they run!', "I'll cook you slow and hear you pop!", 'Scream for me! Louder!'] },
+      c: { name: 'Grinder Bot', look: 'a menacing grey robot built from a coffee grinder with glowing red eyes, full body, front view', behavior: 'shooter', toughness: 2, voice: 'brute', taunts: ['Organic detected. Processing will hurt.', 'Your coworkers begged. It did not help.', 'Stop moving. You are making a mess.'] },
     },
     gen: { seed: 1301, w: 30, h: 30, rooms: 8, difficulty: 1 },
   },
@@ -457,10 +519,11 @@ const CAMPAIGN = [
     textures: { wall1: 'tile', wall2: 'concrete', wall3: 'graffiti', floor: 'concrete', ceiling: 'lamp', light: 0.8 },
     posters: ['a yellow Berlin U-Bahn train', 'the Berlin TV Tower', 'a subway station clock', 'the World Clock at Alexanderplatz', 'a Berlin bear statue'],
     props: ['a yellow ticket machine', 'a metal trash bin'],
+    vocab: VOCAB.transit,
     roster: {
-      a: { name: 'Bean Zombie', look: 'a shambling green zombie wearing a dirty brown barista apron, full body, front view', behavior: 'melee', toughness: 2, voice: 'grunt', taunts: ['Mind the gap...', 'Next stop: you.', 'Fresh brains, fresh beans!'] },
-      b: { name: 'Moka Imp', look: 'a small red horned imp shaped like a moka pot with glowing eyes, full body, front view', behavior: 'caster', toughness: 2, voice: 'imp', taunts: ['Feel the pressure!', 'Burn, barista, burn!', 'Steam you like milk!'] },
-      c: { name: 'Grinder Bot', look: 'a menacing grey robot built from a coffee grinder with glowing red eyes, full body, front view', behavior: 'shooter', toughness: 2, voice: 'brute', taunts: ['Grinding you down.', 'Ticket inspection. You are invalid.', 'Resistance is fine ground.'] },
+      a: { name: 'Bean Zombie', look: 'a shambling green zombie wearing a dirty brown barista apron, full body, front view', behavior: 'melee', toughness: 2, voice: 'grunt', taunts: ['Nobody hears you down here...', "Last train's gone... just us now...", 'Your face... give me your face...'] },
+      b: { name: 'Moka Imp', look: 'a small red horned imp shaped like a moka pot with glowing eyes, full body, front view', behavior: 'caster', toughness: 2, voice: 'imp', taunts: ['Squeal, little rat! Squeal!', "I'll leave you steaming on the tracks!", "Cry! Go on, cry! Nobody's coming!"] },
+      c: { name: 'Grinder Bot', look: 'a menacing grey robot built from a coffee grinder with glowing red eyes, full body, front view', behavior: 'shooter', toughness: 2, voice: 'brute', taunts: ['Tunnel sealed. You die down here.', 'Your pulse is spiking. Good.', 'No exit. No witnesses.'] },
     },
     gen: { seed: 2077, w: 36, h: 36, rooms: 10, difficulty: 2 },
   },
@@ -474,11 +537,14 @@ const CAMPAIGN = [
     textures: { wall1: 'metal', wall2: 'tech', wall3: 'stone', floor: 'grate', ceiling: 'panel', light: 0.75 },
     posters: ['a coffee roasting machine', 'a burlap sack of coffee beans', 'a pressure gauge', 'a steam locomotive', 'a red warning sign'],
     props: ['a burlap sack of coffee beans', 'a large copper boiler'],
+    vocab: VOCAB.workshop,
+    // the final boss is the exam: it asks for words from the whole episode
+    bossVocab: [...VOCAB.cafe, ...VOCAB.transit, ...VOCAB.workshop],
     roster: {
-      a: { name: 'Bean Zombie', look: 'a shambling green zombie wearing a dirty brown barista apron, full body, front view', behavior: 'melee', toughness: 3, voice: 'grunt', taunts: ['The roast is eternal...', 'Grind... grind...', 'You smell like decaf.'] },
-      b: { name: 'Moka Imp', look: 'a small red horned imp shaped like a moka pot with glowing eyes, full body, front view', behavior: 'caster', toughness: 3, voice: 'imp', taunts: ['Feel the pressure!', 'The Machine is waiting!', 'Hot hot hot!'] },
-      c: { name: 'Grinder Bot', look: 'a menacing grey robot built from a coffee grinder with glowing red eyes, full body, front view', behavior: 'shooter', toughness: 3, voice: 'brute', taunts: ['Protect the core.', 'Grinding you down.', 'Espresso yourself. In pain.'] },
-      d: { name: 'La Macchina', look: 'a giant evil chrome espresso machine monster with angry red eyes, steam pipes and metal claws, front view', behavior: 'caster', toughness: 4, voice: 'boss', taunts: ['I am the first pour and the last.', 'You will be ground to dust!', 'Taste my pressure, barista!'], intro: 'So, the little barista came all the way to the core. Let me show you a real double shot.' },
+      a: { name: 'Bean Zombie', look: 'a shambling green zombie wearing a dirty brown barista apron, full body, front view', behavior: 'melee', toughness: 3, voice: 'grunt', taunts: ['We were baristas once... like you...', 'The core wants you... it wants everyone...', 'Stop fighting... the heat feels nice...'] },
+      b: { name: 'Moka Imp', look: 'a small red horned imp shaped like a moka pot with glowing eyes, full body, front view', behavior: 'caster', toughness: 3, voice: 'imp', taunts: ["Mother will love what's left of you!", 'Beg! I want to hear you beg!', 'Burn slow! Burn slow for me!'] },
+      c: { name: 'Grinder Bot', look: 'a menacing grey robot built from a coffee grinder with glowing red eyes, full body, front view', behavior: 'shooter', toughness: 3, voice: 'brute', taunts: ['Nobody reaches the core. Nobody.', 'Bones grind easier. Hold still.', 'You are dead. Your legs have not heard yet.'] },
+      d: { name: 'La Macchina', look: 'a giant evil chrome espresso machine monster with angry red eyes, steam pipes and metal claws, front view', behavior: 'caster', toughness: 4, voice: 'boss', taunts: ["Kneel, and I'll make it quick.", "I'll keep your skull for a cup.", 'Scream all you like. These walls are thick.'], intro: "There you are, little barista. Your friends begged at the end. Let's see how long you last." },
     },
     gen: { seed: 4242, w: 38, h: 38, rooms: 10, difficulty: 3, boss: true },
   },
@@ -506,6 +572,9 @@ export function buildLevel(def) {
     textures: def.textures,
     posters: def.posters || [],
     props: def.props || [],
+    lang: 'de',
+    vocab: cleanVocab(def.vocab),
+    bossVocab: cleanVocab(def.bossVocab || def.vocab, 40),
     roster,
     items: ITEM_ART,
     weapons: WEAPON_ART,

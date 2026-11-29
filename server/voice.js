@@ -17,6 +17,7 @@ export const VOICES = {
   brute: 't3by5xlm5fc7G1mI', // Ormgrith - very low and gravelly
   grunt: 'xrVPRBnJGb0UneII', // Blackspar - gravel-edged
   imp: 'xFGFwDSb5qLK7wGh', // Elliot - ringing edge
+  coach: 'MxhgvuHuUER7qjmL', // Jule - native German: says each word the way it should sound
 };
 
 export function voiceConfigured() {
@@ -85,12 +86,17 @@ export async function tts(text, voice = 'announcer', opts = {}) {
   return p;
 }
 
-/** WAV/PCM speech -> transcript text using Gradium STT (REST, NDJSON response). */
-export async function stt(audioBuf, contentType = 'audio/wav', language = 'en') {
+/**
+ * WAV/PCM speech -> transcript text using Gradium STT (REST, NDJSON response).
+ * keywords: words the speaker is likely to say (the level's vocabulary), gently boosted.
+ */
+export async function stt(audioBuf, contentType = 'audio/wav', language = 'en', { keywords = [] } = {}) {
   const key = env('GRADIUM_API_KEY');
   if (!key) throw Object.assign(new Error('GRADIUM_API_KEY not set'), { status: 503 });
   if (!audioBuf || audioBuf.length < 1000) return '';
-  const cfg = encodeURIComponent(JSON.stringify({ language }));
+  const config = { language };
+  if (keywords.length) config.keywords = { words: keywords.slice(0, 60), boost: 2 };
+  const cfg = encodeURIComponent(JSON.stringify(config));
   const t0 = Date.now();
   const res = await fetch(`${API}/speech/asr?json_config=${cfg}`, {
     method: 'POST',

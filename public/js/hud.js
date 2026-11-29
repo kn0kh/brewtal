@@ -17,7 +17,7 @@ export function drawWeapon(ctx, game, W, H) {
   const bobX = Math.cos(p.bobPhase * 0.5) * 8 * Math.min(1, Math.abs(p.bob) + (p.moving ? 0.4 : 0));
   const bobY = Math.abs(Math.sin(p.bobPhase * 0.5)) * 8 * (p.moving ? 1 : 0);
   const switching = p.switchT > 0 ? p.switchT * 4 * h * 0.5 : 0;
-  let x = W / 2 - w / 2 + bobX + (p.weapon === 'pistol' ? W * 0.06 : 0);
+  let x = W / 2 - w / 2 + bobX;
   let y = H - h * 0.92 + bobY + switching + p.recoil * 14;
   if (wdef.melee && p.cooldown > 0) {
     // jab forward
@@ -71,13 +71,39 @@ export function drawOverlay(ctx, game, W, H, opts = {}) {
   ctx.globalAlpha = 1;
   // subtitles (bottom)
   if (game.sub && game.time - game.sub.t < 4) {
-    const text = `${game.sub.who}: "${game.sub.text}"`;
+    const s = game.sub;
     ctx.font = `15px ${FONT}`;
-    const tw = ctx.measureText(text).width;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(W / 2 - tw / 2 - 8, H - 46, tw + 16, 22);
-    ctx.fillStyle = '#ff8f6b';
-    ctx.fillText(text, W / 2 - tw / 2, H - 42);
+    // word-wrap so long lines (boss intros, AI-written taunts) stay on the low-res canvas,
+    // then narrow the wrap width while the line count holds so no word is left alone
+    if (s.wrapW !== W) {
+      const words = `${s.who}: "${s.text}"`.split(' ');
+      const wrap = (max) => {
+        const lines = [];
+        for (const word of words) {
+          const last = lines.length - 1;
+          if (last >= 0 && ctx.measureText(lines[last] + ' ' + word).width <= max) lines[last] += ' ' + word;
+          else lines.push(word);
+        }
+        return lines;
+      };
+      let max = W - 32;
+      s.lines = wrap(max);
+      while (s.lines.length > 1 && max > 120) {
+        const tighter = wrap(max - 16);
+        if (tighter.length > s.lines.length) break;
+        s.lines = tighter;
+        max -= 16;
+      }
+      s.wrapW = W;
+    }
+    s.lines.forEach((line, i) => {
+      const tw = ctx.measureText(line).width;
+      const ly = H - 46 - (s.lines.length - 1 - i) * 22;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(W / 2 - tw / 2 - 8, ly, tw + 16, 22);
+      ctx.fillStyle = '#ff8f6b';
+      ctx.fillText(line, W / 2 - tw / 2, ly + 4);
+    });
   }
   // boss bar
   const b = game.boss;
@@ -120,6 +146,66 @@ export function drawOverlay(ctx, game, W, H, opts = {}) {
       const s = 'Click or press E to try again';
       ctx.fillText(s, W / 2 - ctx.measureText(s).width / 2, H / 2 + 14);
     }
+  }
+}
+
+// the colour code German teachers use for the three genders
+export const ARTICLE_COLOR = { der: '#5aa9ff', die: '#ff6b6b', das: '#5fd08a' };
+
+function shadowText(ctx, text, x, y, color) {
+  ctx.fillStyle = '#000';
+  ctx.fillText(text, x + 1, y + 1);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+/** Learn mode: listening state, what Gradium heard, and the word itself (article in colour) after each try. */
+export function drawLearn(ctx, game, W, H, { talking, busy, last, typing } = {}) {
+  ctx.textBaseline = 'top';
+  const f = game.wordFlash;
+  const age = f ? game.time - f.t : 99;
+  if (f && age < 3.5) {
+    ctx.globalAlpha = Math.min(1, (3.5 - age) * 2);
+    const [article, ...rest] = f.w.de.split(' ');
+    const noun = ' ' + rest.join(' ');
+    const head = f.status === 'perfect' ? '✔ RICHTIG!' : f.status === 'close' ? (f.said ? `FAST! ${article.toUpperCase()}, NOT ${f.said.toUpperCase()}` : 'FAST! WITH THE ARTICLE:') : '✘ THAT ONE IS:';
+    const headColor = f.status === 'perfect' ? '#5fd08a' : f.status === 'close' ? '#ffb347' : '#ff6b6b';
+    const y = H - 128; // above the subtitles, clear of the message log and the monsters' cards
+    ctx.font = `13px ${FONT}`;
+    const hw = ctx.measureText(head).width;
+    ctx.font = `bold 28px ${FONT}`;
+    const aw = ctx.measureText(article).width, nw = ctx.measureText(noun).width;
+    ctx.font = `13px ${FONT}`;
+    const en = '= ' + f.w.en;
+    const ew = ctx.measureText(en).width;
+    const bw = Math.max(hw, aw + nw, ew) + 28;
+    ctx.fillStyle = 'rgba(20,12,6,0.78)';
+    ctx.fillRect(W / 2 - bw / 2, y - 6, bw, 76);
+    ctx.strokeStyle = headColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - bw / 2 + 1, y - 5, bw - 2, 74);
+    shadowText(ctx, head, W / 2 - hw / 2, y, headColor);
+    ctx.font = `bold 28px ${FONT}`;
+    const x0 = W / 2 - (aw + nw) / 2;
+    shadowText(ctx, article, x0, y + 18, ARTICLE_COLOR[article] || CREMA);
+    shadowText(ctx, noun, x0 + aw, y + 18, '#fff2c4');
+    ctx.font = `13px ${FONT}`;
+    shadowText(ctx, en, W / 2 - ew / 2, y + 52, '#b08d57');
+    ctx.globalAlpha = 1;
+  }
+  ctx.font = `12px ${FONT}`;
+  let line = '', color = 'rgba(243,199,122,0.7)';
+  if (talking) { line = '● LISTENING… say it with der / die / das, then let go of T'; color = '#ff6b6b'; }
+  else if (busy) { line = 'Gradium is listening to your German…'; color = '#ffb347'; }
+  else if (typing) { line = 'Type the word with its article, then press Enter'; color = '#9fd3ff'; }
+  else if (last && game.time - last.t < 4 && last.heard) { line = `${last.typed ? 'You typed' : 'Gradium heard'}: "${last.heard.slice(0, 48)}"`; color = '#9fd3ff'; }
+  else if (!game.player.dead) line = 'Hold T: say the word above a monster · Enter: type it';
+  if (line) {
+    const lw = ctx.measureText(line).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(W / 2 - lw / 2 - 6, H - 20, lw + 12, 17);
+    ctx.fillStyle = color;
+    ctx.fillText(line, W / 2 - lw / 2, H - 17);
   }
 }
 

@@ -1,6 +1,7 @@
 // BREWTAL gameplay: world, player, weapons, monsters, projectiles, pickups, doors, exit.
 import { makeCanvas, canvasToTex } from './engine.js';
 import { proceduralTexture, posterTexture } from './textures.js';
+import { grade, rank, splitWord } from './vocab.js';
 
 const DIFF = {
   easy: { dmg: 0.55, hp: 0.8, aggro: 0.8 },
@@ -29,6 +30,34 @@ const ITEM_INFO = {
 };
 
 function rand(a, b) { return a + Math.random() * (b - a); }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// learn mode: the picture a monster carries, on a white flash card that floats above its head
+function wordCard(img) {
+  const W = 120, H = 120, PAD = 12;
+  const cv = makeCanvas(W, H);
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.fillStyle = '#3b2416';
+  c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
+  c.fillStyle = '#fffaf0';
+  c.beginPath(); c.roundRect(5, 5, W - 10, H - 10, 12); c.fill();
+  const k = Math.min((W - 2 * PAD) / img.width, (H - 2 * PAD) / img.height);
+  const w = img.width * k, h = img.height * k;
+  const x = (W - w) / 2, y = (H - h) / 2;
+  // dark outline around the shape, so pale objects (a white cup, a glass) still read on the white card
+  const sil = makeCanvas(Math.ceil(w), Math.ceil(h));
+  const s = sil.getContext('2d');
+  s.drawImage(img, 0, 0, w, h);
+  s.globalCompositeOperation = 'source-in';
+  s.fillStyle = '#3b2416';
+  s.fillRect(0, 0, w, h);
+  for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) c.drawImage(sil, x + dx, y + dy);
+  c.drawImage(img, x, y, w, h);
+  return canvasToTex(cv);
+}
 
 // small procedural sprites
 function orbTex(inner, outer, size = 32) {
@@ -78,9 +107,10 @@ function fx() {
 }
 
 export class Game {
-  constructor({ level, assets, audio, difficulty = 'normal', telemetry, onMessage, onEnd, onSecurityDoor, ghostDeaths = [] }) {
+  constructor({ level, assets, audio, difficulty = 'normal', telemetry, onMessage, onEnd, onSecurityDoor, ghostDeaths = [], learn = false }) {
     this.onSecurityDoor = onSecurityDoor || (() => {});
     this.level = level;
+    this.learn = !!learn && (level.vocab?.length || 0) > 0;
     this.assets = assets;
     this.audio = audio;
     this.diff = DIFF[difficulty] || DIFF.normal;
@@ -97,7 +127,7 @@ export class Game {
     this.projectiles = [];
     this.particles = [];
     this.ghosts = ghostDeaths; // [{cx,cy,n}] from ClickHouse
-    this.stats = { kills: 0, totalKills: 0, items: 0, totalItems: 0, shots: 0, hits: 0, damageTaken: 0, killsByType: {} };
+    this.stats = { kills: 0, totalKills: 0, items: 0, totalItems: 0, shots: 0, hits: 0, damageTaken: 0, killsByType: {}, words: { perfect: 0, close: 0, missed: 0 } };
     this.state = 'playing';
     this.boss = null;
     this.flowDirty = true;
@@ -219,6 +249,7 @@ export class Game {
     this.weaponHandles = {};
     for (const [k, wdef] of Object.entries(WEAPONS)) this.weaponHandles[k] = this.assets.get(wdef.art || L.weapons?.[k] || k, 'weapon');
     this.faceHandle = this.assets.get(L.face, 'face');
+    if (this.learn) this.setupWords();
     this.flow = new Int16Array(w * h);
     this.telemetry?.track('level_start', { x: px, y: py });
   }
@@ -955,6 +986,155 @@ export class Game {
     }
   }
 
+  // ---------------- learn mode: say the German word to fight ----------------
+  // Every monster carries a picture of an everyday thing. Saying its German name (with der/die/das)
+  // out loud kills it; the right noun with a wrong or missing article stuns and wounds it, and the
+  // coach says the word correctly. The boss is the exam: it cycles through the words of the episode.
+  setupWords() {
+    const L = this.level;
+    const all = [...L.vocab, ...(L.bossVocab || [])];
+    this.words = [];
+    const index = new Map();
+    for (const w of all) if (!index.has(w.de)) { index.set(w.de, this.words.length); this.words.push(w); }
+    this.cards = [];
+    this.wordStats = new Map();
+    const deck = shuffle(L.vocab.map((w) => index.get(w.de)));
+    let k = 0;
+    for (const e of this.enemies) {
+      if (e === this.boss) continue;
+      e.word = deck[k++ % deck.length];
+      this.statFor(e.word).monsters++;
+    }
+    if (this.boss) {
+      this.bossDeck = [];
+      this.bossDeckFrom = (L.bossVocab?.length ? L.bossVocab : L.vocab).map((w) => index.get(w.de));
+      this.nextBossWord();
+    }
+  }
+
+  /** flash-card texture for word i, loaded lazily (the boss alone may know 30 words) */
+  card(i) {
+    if (this.cards[i]) return this.cards[i];
+    const handle = this.assets.get(this.words[i].draw, 'word');
+    const c = { tex: wordCard(handle.canvas), handle };
+    if (!handle.ready) handle.listeners.push(() => { c.tex = wordCard(handle.canvas); });
+    return (this.cards[i] = c);
+  }
+
+  statFor(i) {
+    const w = this.words[i];
+    let s = this.wordStats.get(w.de);
+    if (!s) this.wordStats.set(w.de, (s = { word: w, monsters: 0, perfect: 0, close: 0, missed: 0 }));
+    return s;
+  }
+
+  nextBossWord() {
+    if (!this.bossDeck.length) this.bossDeck = shuffle([...this.bossDeckFrom]);
+    // never ask the same word twice in a row
+    if (this.bossDeck.length > 1 && this.bossDeck[this.bossDeck.length - 1] === this.boss.word) this.bossDeck.unshift(this.bossDeck.pop());
+    this.boss.word = this.bossDeck.pop();
+    this.statFor(this.boss.word).monsters++;
+    this.card(this.boss.word);
+    if (this.bossDeck.length) this.card(this.bossDeck[this.bossDeck.length - 1]); // draw the next one ahead of time
+  }
+
+  /** living word-carrying monsters the player can see, best aimed first */
+  speakCandidates() {
+    const p = this.player;
+    const out = [];
+    for (const e of this.enemies) {
+      if (e.word == null || e.state === 'dead' || e.state === 'dying') continue;
+      const dx = e.x - p.x, dy = e.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 20) continue;
+      const off = Math.atan2(dy, dx) - p.a;
+      const ang = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))); // 0 = dead centre of the crosshair
+      if (!this.los(p.x, p.y, e.x, e.y)) continue;
+      out.push({ e, d, ang });
+    }
+    return out.sort((a, b) => (a.ang * 6 + a.d * 0.1) - (b.ang * 6 + b.d * 0.1));
+  }
+
+  /** the monster the player is most likely talking to (nearest the crosshair) */
+  focusEnemy() {
+    const c = this.speakCandidates()[0];
+    return c && c.ang < 0.8 ? c.e : null;
+  }
+
+  /** heard: transcript or typed text. Returns { status: perfect|article|noArticle|miss|none, word } */
+  applySpeech(heard, focusId = -1, { typed = false } = {}) {
+    if (!this.learn || this.player.dead) return { status: 'none' };
+    const cands = this.speakCandidates();
+    if (!cands.length) { this.message('No monster in sight. Find one and say its word!'); return { status: 'none' }; }
+    let best = null;
+    for (const c of cands) {
+      const w = this.words[c.e.word];
+      const g = grade(heard, w);
+      if (!g.status) continue;
+      const score = rank(g) * 100 - c.ang * 6 - c.d * 0.1;
+      if (!best || score > best.score) best = { e: c.e, w, g, score };
+    }
+    if (best) return this.wordHit(best.e, best.w, best.g, typed);
+    const focus = this.enemies.find((e) => e.id === focusId && e.state !== 'dead' && e.state !== 'dying') || cands[0].e;
+    return this.wordMiss(focus, heard, typed);
+  }
+
+  wordHit(e, w, g, typed) {
+    const st = this.statFor(e.word);
+    const isBoss = e === this.boss;
+    const sp = this.spatial(e.x, e.y);
+    if (g.status === 'perfect') {
+      st.perfect++;
+      this.stats.words.perfect++;
+      this.audio.play('powerup');
+      this.flashWord(w, 'perfect');
+      if (isBoss) {
+        e.stunT = 1.6;
+        this.damageEnemy(e, e.maxHp * 0.13, 'word');
+        if (e.state !== 'dying' && e.state !== 'dead') this.nextBossWord();
+      } else this.damageEnemy(e, e.hp + 1, 'word');
+      this.message(`✔ ${w.de} = ${w.en}`);
+    } else {
+      st.close++;
+      this.stats.words.close++;
+      this.audio.play('enemyPain', sp);
+      this.flashWord(w, 'close', g.said);
+      const { article } = splitWord(w.de);
+      this.message(g.status === 'article' ? `Almost! ${article.toUpperCase()}, not ${g.said}: ${w.de}` : `Almost! Say the article too: ${w.de}`);
+      this.damageEnemy(e, isBoss ? e.maxHp * 0.04 : e.maxHp * 0.5, 'word');
+      if (e.state !== 'dying' && e.state !== 'dead') e.stunT = 1;
+      this.coachSay(w);
+    }
+    this.telemetry?.track('vocab', { x: e.x, y: e.y, target: w.de, value: g.status === 'perfect' ? 2 : 1, weapon: typed ? 'typed' : 'voice' });
+    return { status: g.status, word: w };
+  }
+
+  wordMiss(e, heard, typed) {
+    const w = this.words[e.word];
+    if (!String(heard || '').trim()) {
+      this.message('Did not catch that. Hold T while you say the word.');
+      return { status: 'none' };
+    }
+    this.statFor(e.word).missed++;
+    this.stats.words.missed++;
+    this.flashWord(w, 'miss');
+    this.message(`✘ That one is ${w.de} (${w.en}).`);
+    this.coachSay(w);
+    // a wrong word enrages it
+    this.wake(e);
+    e.cooldown = 0;
+    this.telemetry?.track('vocab', { x: e.x, y: e.y, target: w.de, value: 0, weapon: typed ? 'typed' : 'voice' });
+    return { status: 'miss', word: w };
+  }
+
+  coachSay(w) {
+    this.audio.say(w.de, 'coach', { channel: 'coach', interrupt: true });
+  }
+
+  flashWord(w, status, said = '') {
+    this.wordFlash = { w, status, said, t: this.time };
+  }
+
   // ---------------- trash talk (Gradium STT -> Gemini judge -> Gradium TTS) ----------------
   applyTrashTalk(result) {
     const b = this.boss;
@@ -992,6 +1172,15 @@ export class Game {
       if (e.stunT > 0) tint = { r: 120, g: 160, b: 255, a: 110 };
       const bobZ = e.state === 'chase' ? Math.abs(Math.sin(e.walk * 3.2)) * 0.03 : 0;
       out.push({ x: e.x, y: e.y, tex, scale, flip, tint, z: bobZ });
+      if (this.learn && e.word != null) {
+        // the flash card floats over the head, nudged towards the camera so it draws in front
+        const dx = this.player.x - e.x, dy = this.player.y - e.y, d = Math.hypot(dx, dy) || 1;
+        const isBoss = e === this.boss;
+        out.push({
+          x: e.x + (dx / d) * 0.08, y: e.y + (dy / d) * 0.08, tex: this.card(e.word).tex,
+          scale: isBoss ? 0.44 : 0.32, z: (isBoss ? 1.0 : Math.min(0.9, e.def.scale + 0.03)) + bobZ, fullbright: true,
+        });
+      }
     }
     for (const it of this.items) {
       if (it.taken) continue;
