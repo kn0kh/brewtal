@@ -22,6 +22,7 @@
       <nav class="menu">
         <button data-go="campaign" class="primary">▶ Play campaign</button>
         <button data-go="designer">✦ Design a level with AI</button>
+        <button data-go="levels">▤ Your AI levels</button>
         <button data-go="fame">♛ Hall of Fame</button>
         <a class="btn" href="/stats" target="_blank" rel="noopener">▦ Live stats</a>
         <button data-go="options">⚙ Options</button>
@@ -60,7 +61,20 @@
       <label class="check learn-check"><input type="checkbox" class="learn-toggle"> 🎤 Learn German in this level</label>
       <div class="examples" id="theme-examples"></div>
       <div id="designer-status" class="status-line" aria-live="polite"></div>
-      <div class="row"><button data-go="title">← Back</button></div>
+      <div class="row"><button data-go="levels">▤ Your AI levels</button><button data-go="title">← Back</button></div>
+    </section>
+
+    <!-- SAVED AI LEVELS -->
+    <section id="screen-levels" class="screen">
+      <h2>Your AI levels</h2>
+      <p class="muted">Every level the AI designer builds is saved here, so you can play it again any time.</p>
+      <label class="check learn-check"><input type="checkbox" class="learn-toggle"> 🎤 Learn German in these levels</label>
+      <div id="levels-list" class="cards"></div>
+      <p id="levels-empty" class="muted" hidden>No levels yet. Design one and it will show up here.</p>
+      <div class="row">
+        <button data-go="designer" class="primary">✦ Design a new level</button>
+        <button data-go="title">← Back</button>
+      </div>
     </section>
 
     <!-- BRIEFING / LOADING -->

@@ -76,6 +76,7 @@ function show(name) {
   if (name !== 'game' && document.pointerLockElement) document.exitPointerLock();
   if (name === 'title') refreshStatus();
   if (name === 'fame') loadFame();
+  if (name === 'levels') loadSavedLevels();
   if (name === 'options') loadOptions();
   if (name !== 'game') audio.duck(false);
   syncMusic();
@@ -125,7 +126,7 @@ async function refreshStatus() {
     ['Espresso API · art', s.espresso, 'every sprite, word picture, poster, map and chart'],
     ['Gradium · German speech', s.gradium, 'hears the German words you say, German coach voice, narrator, monsters'],
     ['Vonage · 2FA', s.vonage, 'security doors + Hall of Fame'],
-    ['Gemini' + (s.geminiModel ? ' · ' + s.geminiModel : ''), s.gemini, 'level designer (map, monsters, the words you need there) + boss brain'],
+    ['Gemini · level design', s.gemini, 'level designer (map, monsters, the words you need there) + boss brain'],
   ];
   if (s.tavily) chips.push(['Tavily · intel', true, 'real-world intel']);
   if (s.clickhouse) chips.push(['ClickHouse · stats', true, 'telemetry']);
@@ -142,6 +143,30 @@ async function loadCampaign() {
     el('span', { class: 'name', text: l.name }))));
 }
 $('#difficulty').addEventListener('change', (e) => (state.difficulty = e.target.value));
+
+// ---------------- your AI levels (every generated level, kept on the server) ----------------
+async function loadSavedLevels() {
+  const list = $('#levels-list');
+  const empty = $('#levels-empty');
+  list.replaceChildren(el('p', { class: 'muted', text: 'Loading…' }));
+  empty.hidden = true;
+  let levels;
+  try {
+    ({ levels } = await api('/api/levels'));
+  } catch (e) {
+    list.replaceChildren(el('p', { class: 'status-line error', text: 'Could not load your levels: ' + e.message }));
+    return;
+  }
+  empty.hidden = levels.length > 0;
+  const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  list.replaceChildren(...levels.map((l) => el('button', { class: 'card', onclick: () => startLevel(l.id) },
+    el('span', { class: 'sub', text: when(l.created) + (l.boss ? ' · boss fight' : '') }),
+    el('span', { class: 'name', text: l.name }),
+    el('span', { class: 'theme', text: l.subtitle }),
+    l.words.length
+      ? el('span', { class: 'words' }, ...l.words.slice(0, 4).flatMap((w, i) => [i ? ', ' : '', wordEl(w)]), l.words.length > 4 ? ` +${l.words.length - 4}` : '')
+      : el('span', { class: 'words muted', text: 'No German words (classic shooter only)' }))));
+}
 
 // ---------------- AI designer ----------------
 // everyday places a newcomer has to get through in German first, then a couple of wild ones
@@ -173,7 +198,7 @@ $('#designer-form').addEventListener('submit', async (e) => {
   try {
     const level = await api('/api/level/generate', { method: 'POST', body: { theme, boss: $('#boss').checked } });
     clearInterval(iv);
-    st.textContent = 'Level ready: ' + level.name;
+    st.textContent = 'Level ready: ' + level.name + ' (saved in Your AI levels)';
     openBriefing(level);
   } catch (err) {
     clearInterval(iv);

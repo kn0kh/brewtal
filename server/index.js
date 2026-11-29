@@ -1,6 +1,6 @@
 // BREWTAL server: static client + API proxy. Keys never leave this process.
 import http from 'node:http';
-import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, stat, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, env } from './env.js';
@@ -129,6 +129,35 @@ async function loadLevel(id) {
   return null;
 }
 
+// every level the AI designer has built, newest first, for the "Your AI levels" screen
+async function listGenerated() {
+  let files;
+  try {
+    files = (await readdir(LEVEL_DIR)).filter((f) => /^[a-z0-9-]{2,40}\.json$/i.test(f));
+  } catch {
+    return []; // nothing generated yet
+  }
+  const out = [];
+  for (const f of files) {
+    try {
+      const l = await loadLevel(f.slice(0, -5));
+      if (!l || campaignLevel(l.id)) continue;
+      out.push({
+        id: l.id,
+        name: l.name,
+        subtitle: l.subtitle || '',
+        designer: l.designer || '',
+        words: (l.vocab || []).map((w) => w.de),
+        boss: !!l.roster?.d,
+        created: l.created || Math.round((await stat(path.join(LEVEL_DIR, f))).mtimeMs),
+      });
+    } catch (e) {
+      console.warn('[levels] skipping unreadable', f, e.message);
+    }
+  }
+  return out.sort((a, b) => b.created - a.created);
+}
+
 function status() {
   return {
     espresso: espresso.espressoConfigured(),
@@ -151,6 +180,10 @@ async function api(req, res, url) {
 
   if (p === '/api/status' && m === 'GET') return ok(res, status());
   if (p === '/api/campaign' && m === 'GET') return ok(res, { levels: campaignList() });
+  if (p === '/api/levels' && m === 'GET') {
+    if (!allow(ip, 'read')) return fail(res, { status: 429, message: 'Slow down' });
+    return ok(res, { levels: await listGenerated() });
+  }
 
   let mm;
   if ((mm = p.match(/^\/api\/level\/([A-Za-z0-9-]{2,40})$/)) && m === 'GET') {
@@ -188,6 +221,7 @@ async function api(req, res, url) {
       });
       level.map = generateMap({ seed, w: 36, h: 36, rooms: 10, difficulty: 2, boss });
     }
+    level.created = Date.now();
     await saveLevel(level);
     return ok(res, level);
   }
