@@ -173,7 +173,9 @@ export class Renderer {
       const tex = (prevDoor && world.jambTex) ? world.jambTex : (world.wallTex[texId] || world.wallTex[1]);
       const tp = tex.px, tw = tex.w || TEX, th = tex.h || TEX;
       let tu = (wallU * tw) | 0;
-      if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tu = tw - tu - 1;
+      // flip so textures read left-to-right from whichever side the face is seen
+      // (camera plane is dir rotated +90°: looking +x, screen-right is +y)
+      if ((side === 0 && rdx < 0) || (side === 1 && rdy > 0)) tu = tw - tu - 1;
       if (tu < 0) tu = 0; if (tu >= tw) tu = tw - 1;
       let f = brightAt(dist);
       if (side === 1) f = (f * 0.82) | 0; // fake directional light
