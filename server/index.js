@@ -9,6 +9,8 @@ import * as voice from './voice.js';
 import * as ai from './ai.js';
 import * as auth from './auth.js';
 import * as telemetry from './telemetry.js';
+import { usage as budgetUsage } from './budget.js';
+import { restoreSeed } from './seed.js';
 import { campaignList, campaignLevel, nextLevelId, buildLevel, generateMap } from './levels.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -93,7 +95,19 @@ async function readBody(req, limit, raw = false) {
   }
 }
 
+// Behind a hosting proxy every request comes from the proxy, which would put all players in one
+// rate-limit bucket. TRUST_PROXY says where the real address is: "cloudflare" (Render, Cloudflare
+// Tunnel) reads CF-Connecting-IP; a number N takes the Nth address from the right of X-Forwarded-For.
+// Unset (local play): the socket address. Never set it when the server is reachable without the proxy.
+const TRUST_PROXY = env('TRUST_PROXY');
 function clientIp(req) {
+  if (TRUST_PROXY === 'cloudflare') {
+    const ip = req.headers['cf-connecting-ip'];
+    if (typeof ip === 'string' && ip.trim()) return ip.trim();
+  } else if (/^[1-9]$/.test(TRUST_PROXY)) {
+    const hops = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (hops.length >= Number(TRUST_PROXY)) return hops[hops.length - Number(TRUST_PROXY)];
+  }
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -169,6 +183,7 @@ function status() {
     clickhouseError: telemetry.lastClickhouseError(),
     vonage: auth.vonageConfigured(),
     espressoStats: espresso.stats,
+    budget: budgetUsage(),
   };
 }
 
@@ -368,6 +383,8 @@ const server = http.createServer(async (req, res) => {
 server.requestTimeout = 330_000;
 server.headersTimeout = 30_000;
 
+await restoreSeed().catch((e) => console.warn('[seed] restore failed:', e.message));
+
 server.listen(PORT, HOST, async () => {
   const s = status();
   console.log(`\n  BREWTAL running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}\n`);
@@ -375,3 +392,16 @@ server.listen(PORT, HOST, async () => {
   console.log('');
   telemetry.init().catch((e) => console.warn('[clickhouse] init failed:', e.message));
 });
+
+// Render's free tier puts a service to sleep after 15 minutes without traffic, and waking it takes about
+// a minute. A request to our own public URL every 10 minutes counts as traffic and keeps the demo awake.
+// Render sets RENDER_EXTERNAL_URL; elsewhere set KEEP_AWAKE_URL. KEEP_AWAKE=0 turns it off.
+const SELF_URL = env('KEEP_AWAKE_URL') || env('RENDER_EXTERNAL_URL');
+if (SELF_URL && env('KEEP_AWAKE', '1') !== '0') {
+  console.log(`  keeping ${SELF_URL} awake (ping every 10 min)`);
+  setInterval(() => {
+    fetch(SELF_URL.replace(/\/$/, '') + '/api/status', { signal: AbortSignal.timeout(30_000) })
+      .then((r) => r.arrayBuffer())
+      .catch((e) => console.warn('[keep-awake]', e.message));
+  }, 10 * 60_000);
+}

@@ -43,6 +43,21 @@ You need Node 22 or newer. There is nothing to install: the server and the clien
 | `VONAGE_API_KEY` / `VONAGE_API_SECRET` | 2FA security doors, verified Hall of Fame | demo mode (code printed in the server log) |
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | AI level designer (map, monsters and the level's 10 German words), boss brain | procedural levels with the café words, heuristic boss |
 
+### Put it online (Render, free)
+The repo is a ready [Render Blueprint](render.yaml): one free web service in Frankfurt, with HTTPS, which browsers require before they allow the microphone.
+
+1. On [render.com](https://render.com), sign in with GitHub and choose **New → Blueprint**, then pick this repository.
+2. Render asks for the API keys (the `sync: false` entries in `render.yaml`). Paste them there; they never go into git.
+3. Deploy. The game is at `https://<service-name>.onrender.com`.
+
+What makes the public URL safe to leave running on your keys:
+- **Daily caps** on every paid API (`server/budget.js`). Only real upstream calls count, and cache hits are free. When a cap is reached the game degrades the same way it does without that key. The defaults are 3000 drawings, 200 Gemini calls, 3000 voice lines, 5000 transcriptions and 40 2FA codes per day, and each can be changed with `DAILY_<KIND>`. `/api/status` shows today's usage.
+- **Per-player rate limits behind the proxy.** `TRUST_PROXY=cloudflare` reads the player's address from `CF-Connecting-IP`, because on Render every request arrives from the proxy.
+- **The art ships in git.** `seed/` holds every campaign drawing and the AI levels from the lobby, and the server copies them into `cache/` on boot. A fresh deploy starts fully drawn, and it keeps working after the 48-hour Espresso key expires. Refresh the seed with `npm run seed`.
+- **It stays awake.** Free services sleep after 15 idle minutes. The server pings its own `RENDER_EXTERNAL_URL` every 10 minutes. As a backup, `.github/workflows/keep-awake.yml` pings it when the repository variable `DEMO_URL` is set.
+
+Render's free disk is wiped on every redeploy and restart. The seed comes back, but levels designed online, usernames and the Hall of Fame start over.
+
 ### Controls
 **WASD** move · **mouse** aim · **E / Space** use · **Tab** automap · **Shift** walk · **T** (hold) say the German word above a monster to fire the Duden · **Enter** type it instead · **Esc** pause
 
@@ -136,14 +151,16 @@ browser (ES modules, no build)                 server (node:http, zero deps)
 ├─ audio.js    synth SFX, music, voices        ├─ auth.js      Vonage Verify 2FA + HMAC tokens
 ├─ hud.js      status bar, automap, word HUD   ├─ ai.js        Gemini designer / judge
 ├─ mic.js      push-to-talk WAV capture        ├─ levels.js    generator, validator, campaign + vocabulary
-├─ vocab.js    grades noun + article
+├─ vocab.js    grades noun + article           ├─ budget.js    daily caps on every paid API
+│                                              ├─ seed.js      ships drawings + AI levels in git
 └─ main.js     screens, 2FA dialogs            └─ telemetry.js scores + events (local JSONL)
 ```
 
 ## Security
 - All API keys live only in the server process (`.env`, which is git-ignored). The browser only talks to `/api/*`.
 - Strict Content-Security-Policy, plus `nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` and a Permissions-Policy that allows the microphone only for this site.
-- Per-IP token-bucket rate limits on every endpoint, body-size limits, and input validation on all user data (usernames, phone numbers, prompts and telemetry).
+- Per-IP token-bucket rate limits on every endpoint (using the proxy's client-IP header when deployed), body-size limits, and input validation on all user data (usernames, phone numbers, prompts and telemetry).
+- Daily caps on every paid upstream API, so a public deployment cannot run up the bill on its keys.
 - **Usernames are reserved.** A username is just the name on the leaderboard (no account, no password). The first phone number or e-mail that verifies it owns it. The server stores only an HMAC of that destination (keyed with the server secret), never the number itself. Another player trying the same name, case-insensitively, is refused before any code is sent.
 - 2FA codes are only ever checked by Vonage, never by the client. Sessions are HMAC-SHA256-signed with a 12-hour expiry, compared in constant time.
 - SVGs are only rendered as images (`<img>` or canvas), so markup in them cannot execute.
