@@ -108,13 +108,20 @@ $('#designer-form').addEventListener('submit', async (e) => {
   const btn = e.target.querySelector('button[type=submit]');
   btn.disabled = true;
   st.className = 'status-line';
+  const model = state.status.geminiModel || 'Gemini';
+  // Neon reasons for about two minutes on a full level: show honest, slowly advancing steps + a clock
   const steps = state.status.gemini
-    ? [(state.status.tavily ? 'Tavily is gathering real-world intel' : 'Reading the theme'), 'Gemini is drafting the floor plan', 'Gemini is casting the monsters', 'Validating and repairing the map']
-    : ['Gemini is offline: generating a procedural level'];
-  let i = 0;
-  const tick = () => { st.innerHTML = ''; st.append(el('span', { class: 'spinner' }), steps[Math.min(i, steps.length - 1)] + '…'); i++; };
+    ? [[0, state.status.tavily ? 'Tavily is gathering real-world intel' : `${model} is reading the theme`], [8, `${model} is thinking through the floor plan`], [40, `${model} is casting the monsters`], [75, `${model} is writing the briefing and placing loot`], [110, `${model} is double-checking the map`], [150, 'Almost there: validating and repairing the map']]
+    : [[0, 'Gemini is offline: generating a procedural level']];
+  const t0 = Date.now();
+  const tick = () => {
+    const sec = Math.floor((Date.now() - t0) / 1000);
+    const label = steps.filter(([at]) => sec >= at).pop()[1];
+    st.innerHTML = '';
+    st.append(el('span', { class: 'spinner' }), `${label}… ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, state.status.gemini ? el('span', { class: 'muted small', text: '  (usually about 2 minutes)' }) : '');
+  };
   tick();
-  const iv = setInterval(tick, 3500);
+  const iv = setInterval(tick, 1000);
   try {
     const level = await api('/api/level/generate', { method: 'POST', body: { theme, boss: $('#boss').checked } });
     clearInterval(iv);

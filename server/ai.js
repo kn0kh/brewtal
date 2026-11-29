@@ -3,9 +3,10 @@ import { env } from './env.js';
 import { TEXTURES, buildLevel, generateMap } from './levels.js';
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
-// Gemini 4 Hydrogen is on the hackathon's eligible list and has a free tier.
-const MODEL_CHAIN = () => [env('GEMINI_MODEL'), 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.8-flash'].filter(Boolean);
-let workingModel = null;
+// The configured model (default Gemini 4 Neon) always goes first. The others are only a
+// per-request safety net if it errors; a fallback is never remembered for later calls.
+const PRIMARY = () => env('GEMINI_MODEL', 'gemini-4-neon');
+const MODEL_CHAIN = () => [...new Set([PRIMARY(), 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash'])];
 
 export function geminiConfigured() {
   return Boolean(env('GEMINI_API_KEY'));
@@ -14,16 +15,20 @@ export function tavilyConfigured() {
   return Boolean(env('TAVILY_API_KEY'));
 }
 export function activeGeminiModel() {
-  return workingModel || MODEL_CHAIN()[0];
+  return PRIMARY();
 }
 
-/** Call Gemini generateContent with a JSON schema; returns parsed object. */
-export async function geminiJSON(prompt, schema, { system, temperature = 0.9, timeoutMs = 90_000 } = {}) {
+/** Call Gemini generateContent with a JSON schema; returns the parsed object. */
+export async function geminiJSON(prompt, schema, opts = {}) {
+  return (await geminiJSONWithModel(prompt, schema, opts)).out;
+}
+
+/** Same, but also reports which model actually answered. */
+export async function geminiJSONWithModel(prompt, schema, { system, temperature = 0.9, timeoutMs = 300_000 } = {}) {
   const key = env('GEMINI_API_KEY');
   if (!key) throw Object.assign(new Error('GEMINI_API_KEY not set'), { status: 503 });
-  const models = workingModel ? [workingModel, ...MODEL_CHAIN().filter((m) => m !== workingModel)] : MODEL_CHAIN();
   let lastErr;
-  for (const model of [...new Set(models)]) {
+  for (const model of MODEL_CHAIN()) {
     const t0 = Date.now();
     try {
       const body = {
@@ -48,9 +53,9 @@ export async function geminiJSON(prompt, schema, { system, temperature = 0.9, ti
       }
       const text = (json?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
       const out = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-      workingModel = model;
-      console.log(`[gemini] ${model} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-      return out;
+      const u = json.usageMetadata || {};
+      console.log(`[gemini] ${model} ${((Date.now() - t0) / 1000).toFixed(1)}s (thinking ${u.thoughtsTokenCount ?? 0} / output ${u.candidatesTokenCount ?? 0} tokens)`);
+      return { out, model };
     } catch (e) {
       lastErr = e;
       console.warn(`[gemini] ${model} failed after ${((Date.now() - t0) / 1000).toFixed(1)}s: ${e.message.slice(0, 160)}`);
@@ -82,7 +87,7 @@ export async function tavilySearch(query, { maxResults = 5, topic = 'general' } 
 }
 
 // ---------------- level design ----------------
-const LEVEL_SCHEMA = {
+export const LEVEL_SCHEMA = {
   type: 'object',
   properties: {
     name: { type: 'string', description: 'Level title, max 32 chars' },
@@ -136,7 +141,7 @@ const LEVEL_SCHEMA = {
   required: ['name', 'briefing', 'location_map', 'textures', 'posters', 'props', 'enemies', 'boss', 'map'],
 };
 
-const DESIGNER_SYSTEM = `You are the lead level designer of BREWTAL, a fast 1990s-style first-person shooter (grid-based raycaster, like classic boomer shooters).
+export const DESIGNER_SYSTEM = `You are the lead level designer of BREWTAL, a fast 1990s-style first-person shooter (grid-based raycaster, like classic boomer shooters).
 You design ONE level from the player's theme. Monsters, props and posters are drawn by an image API that draws real things well, so describe monsters as concrete creatures with clear colours and always end with "full body, front view". No gore, no real people, no copyrighted characters.
 
 MAP LEGEND (one char per cell; every row the same length; outer border must be walls):
@@ -170,11 +175,12 @@ export async function designLevel(theme, { boss = true, onProgress = () => {} } 
     : '';
   onProgress('Gemini is designing the level…');
   const prompt = `Player theme: "${theme}".${boss ? ' This level ends with a boss fight (place d in the exit room).' : ' No boss (do not use d).'}${intelText}\n\nReturn the level as JSON.`;
-  const raw = await geminiJSON(prompt, LEVEL_SCHEMA, { system: DESIGNER_SYSTEM, temperature: 1 });
-  return levelFromDesign(raw, theme, intel, boss);
+  // Neon reasons for ~2 minutes on a full level, so give each model up to 5 minutes.
+  const { out: raw, model } = await geminiJSONWithModel(prompt, LEVEL_SCHEMA, { system: DESIGNER_SYSTEM, temperature: 1, timeoutMs: 300_000 });
+  return levelFromDesign(raw, theme, intel, boss, model);
 }
 
-export function levelFromDesign(raw, theme, intel, boss) {
+export function levelFromDesign(raw, theme, intel, boss, model = activeGeminiModel()) {
   const clean = (s, n) => String(s || '').replace(/[<>\u0000-\u001f]/g, ' ').trim().slice(0, n);
   const pick = (v, list, d) => (list.includes(v) ? v : d);
   const voices = ['grunt', 'imp', 'brute'];
@@ -223,7 +229,7 @@ export function levelFromDesign(raw, theme, intel, boss) {
     map: Array.isArray(raw.map) ? raw.map.slice(0, 48).map((r) => clean(r, 48)) : null,
     gen: { seed, w: 36, h: 36, rooms: 9, difficulty: 2, boss },
     intel: intel ? { answer: clean(intel.answer, 600), sources: intel.results.map((r) => ({ title: clean(r.title, 100), url: r.url })) } : null,
-    designer: activeGeminiModel(),
+    designer: model,
   };
   const level = buildLevel(def);
   // if the AI map had no boss but we wanted one, fall back to generated layout
@@ -253,5 +259,5 @@ export async function judgeTrashTalk(boss, said) {
     return { score, reply: score > 5 ? 'Grr! You will pay for that!' : 'Pathetic. Is that all you have?', emotion: score > 5 ? 'hurt' : 'smug' };
   }
   const prompt = `You are ${boss.name}, a boss monster in a retro shooter (${boss.look}). The player just shouted this trash talk at you: "${said}".\nRate the insult and answer in character. Keep it playful (PG-13).`;
-  return geminiJSON(prompt, ROAST_SCHEMA, { temperature: 1, timeoutMs: 20_000 });
+  return geminiJSON(prompt, ROAST_SCHEMA, { temperature: 1, timeoutMs: 45_000 });
 }

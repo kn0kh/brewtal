@@ -11,7 +11,7 @@ BREWTAL is an original game in the classic 1993-style "boomer shooter" genre. It
 ## Run it
 
 ```bash
-cp .env.example .env      # paste your keys (see below)
+cp -n .env.example .env   # -n: never overwrites an existing .env; then paste your keys
 npm start                 # http://localhost:8013
 npm run prewarm           # optional, in a second terminal: pre-draws the whole campaign
 ```
@@ -92,7 +92,7 @@ Every campaign level has a **security vault**: an optional armory behind a purpl
   - The map is validated and repaired: borders, a single start, door frames, a reachable exit, a reachable key, and a vault that never blocks the exit.
   - Espresso then draws every monster Gemini invented.
 - **Boss brain**: Gemini judges your spoken trash-talk and writes the boss's reply (see Gradium).
-- **Model**: `GEMINI_MODEL` (this build uses `gemini-4-neon`). If a model is unavailable, the server falls back through `gemini-4-hydrogen`, `gemini-4-neon` and `gemini-3.8-flash`.
+- **Model**: `GEMINI_MODEL`, default `gemini-4-neon`. Neon always goes first. On a full level it reasons for about 2 minutes (~16k thinking tokens, ~1k output tokens), so the designer allows 5 minutes per call. Only if Neon returns an error does that single request fall back to `gemini-4-hydrogen`, then `gemini-3.8-flash`; the fallback is never remembered for later calls. The briefing screen names the model that actually designed the level.
 
 ## Architecture
 
