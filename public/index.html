@@ -131,7 +131,7 @@
     <!-- HALL OF FAME -->
     <section id="screen-fame" class="screen">
       <h2>Hall of Fame</h2>
-      <p class="muted">Only callsigns verified with two-factor authentication (Vonage Verify) can sign it.</p>
+      <p class="muted">Only usernames verified with a one-time code (two-factor authentication via Vonage Verify) can sign it.</p>
       <ol id="fame-list" class="lb big"></ol>
       <div class="row"><button data-go="title">← Back</button></div>
     </section>
@@ -160,9 +160,10 @@
     <dialog id="auth-dialog">
       <form method="dialog" id="auth-form">
         <h3 id="auth-title">Sign the Hall of Fame</h3>
-        <p class="muted small" id="auth-desc">We verify you with a one-time code (Vonage Verify) so nobody can post under your callsign.</p>
+        <p class="muted small" id="auth-desc">Pick a username and confirm it with a one-time code (Vonage Verify). The first phone number or e-mail that verifies a username owns it, so nobody else can post under it.</p>
         <div id="auth-step1">
-          <label>Callsign <input id="auth-name" maxlength="16" pattern="[A-Za-z0-9_\-. ]{2,16}" required></label>
+          <label>Username <input id="auth-name" maxlength="16" pattern="[A-Za-z0-9_\-. ]{2,16}" required autocomplete="nickname" aria-describedby="auth-name-hint"></label>
+          <p class="muted small hint" id="auth-name-hint">Just the name shown on the leaderboard: no account, no password. 2–16 letters, digits, spaces, dots, dashes or underscores.</p>
           <label>Send code via
             <select id="auth-channel"><option value="sms">SMS</option><option value="email">E-mail</option></select>
           </label>

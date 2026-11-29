@@ -83,7 +83,7 @@ Every campaign level has a **security vault**: an optional armory behind a purpl
 | **Trigger** | Walking into the vault door, or pressing *Sign the Hall of Fame* after a level. The game pauses and a checkpoint dialog opens. |
 | **Delivery** | `POST https://api.nexmo.com/v2/verify` (Verify v2, `workflow: sms` or `email`, 6-digit code), sent from the server only. |
 | **Verification** | The player types or says the code. `POST /v2/verify/{request_id}` checks it on the server, with at most 3 attempts. |
-| **Result** | **Granted**: the door LED turns green and the armory opens, the announcer says "Access granted, ‹callsign›", and an HMAC-signed session token lets you post verified scores. **Denied**: the alarm goes off and nearby monsters are woken. Unverified players cannot post to the Hall of Fame at all (`401`). |
+| **Result** | **Granted**: the door LED turns green and the armory opens, the announcer says "Access granted, ‹username›", the username is reserved for that phone number or e-mail, and an HMAC-signed session token lets you post verified scores. **Denied**: the alarm goes off and nearby monsters are woken. Unverified players cannot post to the Hall of Fame at all (`401`). |
 
 ### Google DeepMind: Gemini in the live core path
 - **AI level designer** (`server/ai.js`):
@@ -110,7 +110,8 @@ browser (ES modules, no build)                 server (node:http, zero deps)
 ## Security
 - All API keys live only in the server process (`.env`, which is git-ignored). The browser only talks to `/api/*`.
 - Strict Content-Security-Policy, plus `nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` and a Permissions-Policy that allows the microphone only for this site.
-- Per-IP token-bucket rate limits on every endpoint, body-size limits, and input validation on all user data (callsigns, phone numbers, prompts and telemetry).
+- Per-IP token-bucket rate limits on every endpoint, body-size limits, and input validation on all user data (usernames, phone numbers, prompts and telemetry).
+- **Usernames are reserved.** A username is just the name on the leaderboard (no account, no password). The first phone number or e-mail that verifies it owns it. The server stores only an HMAC of that destination (keyed with the server secret), never the number itself. Another player trying the same name, case-insensitively, is refused before any code is sent.
 - 2FA codes are only ever checked by Vonage, never by the client. Sessions are HMAC-SHA256-signed with a 12-hour expiry, compared in constant time.
 - SVGs are only rendered as images (`<img>` or canvas), so markup in them cannot execute.
 - Zero third-party npm dependencies, so there is no supply-chain surface.

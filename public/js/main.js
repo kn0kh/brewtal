@@ -438,11 +438,11 @@ function renderFameBox() {
   const box = $('#inter-fame');
   box.replaceChildren();
   if (state.token) {
-    box.append(el('p', { class: 'small', text: 'Verified as ' + state.callsign }),
+    box.append(el('p', { class: 'small', text: 'Verified username: ' + state.callsign }),
       el('button', { class: 'primary', text: 'Sign the Hall of Fame', onclick: submitScore }),
       el('button', { text: 'Sign out', onclick: () => { state.token = ''; localStorage.removeItem('brewtal.token'); renderFameBox(); } }));
   } else {
-    box.append(el('p', { class: 'small', text: 'Verify your callsign (2FA) to put this score on the board.' }),
+    box.append(el('p', { class: 'small', text: 'Pick a username and confirm it with a one-time code (2FA) to put this score on the board.' }),
       el('button', { class: 'primary', text: 'Verify & sign', onclick: () => openAuth(submitScore) }));
   }
 }
@@ -484,7 +484,7 @@ function openAuth(then, mode = 'fame') {
   $('#auth-title').textContent = mode === 'door' ? '🔒 SECURITY CHECKPOINT' : 'Sign the Hall of Fame';
   $('#auth-desc').textContent = mode === 'door'
     ? 'This armory is protected by two-factor authentication. Identify yourself: Vonage sends a one-time code to your phone. Wrong code? The alarm goes off.'
-    : 'We verify you with a one-time code (Vonage Verify) so nobody can post under your callsign.';
+    : 'Pick a username and confirm it with a one-time code (Vonage Verify). The first phone number or e-mail that verifies a username owns it, so nobody else can post under it.';
   $('#auth-step1').hidden = false;
   $('#auth-step2').hidden = true;
   $('#auth-msg').textContent = '';
@@ -612,7 +612,7 @@ function loadOptions() {
   $('#opt-music').checked = audio.musicOn;
   $('#opt-voice').checked = audio.voiceOn;
   $('#opt-res').value = localStorage.getItem('brewtal.res') || '640';
-  $('#opt-auth').textContent = state.token ? 'Verified callsign: ' + state.callsign : 'Not verified yet: you will be asked when you sign the Hall of Fame.';
+  $('#opt-auth').textContent = state.token ? 'Verified username: ' + state.callsign : 'Not verified yet: you will be asked when you sign the Hall of Fame.';
 }
 $('#opt-sens').addEventListener('input', (e) => { input.sensitivity = Number(e.target.value); localStorage.setItem('brewtal.sens', e.target.value); });
 $('#opt-run').addEventListener('change', (e) => { input.alwaysRun = e.target.checked; localStorage.setItem('brewtal.run', e.target.checked ? '1' : '0'); });

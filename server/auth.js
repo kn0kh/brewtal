@@ -2,7 +2,7 @@
 // Trigger: "Sign the Hall of Fame"  ->  Delivery: Vonage sends an OTP by SMS / e-mail
 // Verification: the code the player types is checked by Vonage  ->  Result: signed session token or denial.
 import { createHmac, randomBytes, timingSafeEqual, randomInt } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, env } from './env.js';
 
@@ -20,6 +20,53 @@ function secret() {
   }
   return readFileSync(file, 'utf8').trim();
 }
+
+// ---------- username registry ----------
+// The first phone number / e-mail that verifies a username owns it. Only a keyed hash
+// (HMAC with the server secret) of that destination is stored, never the number itself.
+const REGISTRY_FILE = () => env('CALLSIGN_DB') || path.join(ROOT, 'cache', 'usernames.json');
+let registry = null;
+function loadRegistry() {
+  if (registry) return registry;
+  try {
+    registry = JSON.parse(readFileSync(REGISTRY_FILE(), 'utf8'));
+  } catch {
+    registry = {};
+  }
+  return registry;
+}
+function saveRegistry() {
+  const file = REGISTRY_FILE();
+  mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.' + process.pid + '.tmp';
+  writeFileSync(tmp, JSON.stringify(registry, null, 1), { mode: 0o600 });
+  renameSync(tmp, file);
+}
+/** "  Kefir   Barista " and "kefir barista" are the same username. */
+export function normalizeName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+function ownerId(channel, to) {
+  return createHmac('sha256', secret()).update('owner:' + channel + ':' + String(to).trim().toLowerCase()).digest('base64url').slice(0, 32);
+}
+function takenByOther(name, owner) {
+  const r = loadRegistry()[normalizeName(name)];
+  return Boolean(r && r.owner !== owner);
+}
+function reserve(name, owner) {
+  const reg = loadRegistry();
+  const k = normalizeName(name);
+  const now = new Date().toISOString();
+  if (!reg[k]) reg[k] = { name: name.trim(), owner, created: now };
+  reg[k].lastVerified = now;
+  saveRegistry();
+}
+/** True if nobody reserved this username, or `owner` is the one who did. */
+export function ownsName(name, owner) {
+  const r = loadRegistry()[normalizeName(name)];
+  return !r || (Boolean(owner) && r.owner === owner);
+}
+const TAKEN_MSG = (name) => `The username "${name}" is already taken by another player. Pick a different one, or verify with the phone number / e-mail that owns it.`;
 
 export function vonageConfigured() {
   return Boolean(env('VONAGE_API_KEY') && env('VONAGE_API_SECRET'));
@@ -43,8 +90,8 @@ function mask(to, channel) {
 
 /** Step 1+2: trigger + delivery */
 export async function startVerification({ name, to, channel }) {
-  if (!validName(name)) throw httpErr(400, 'Callsign must be 2-16 letters, digits, space, dot, dash or underscore.');
-  name = name.trim();
+  if (!validName(name)) throw httpErr(400, 'Username must be 2-16 letters, digits, spaces, dots, dashes or underscores.');
+  name = name.trim().replace(/\s+/g, ' ');
   channel = channel === 'email' ? 'email' : 'sms';
   to = String(to || '').trim();
   if (channel === 'sms') {
@@ -53,6 +100,9 @@ export async function startVerification({ name, to, channel }) {
   } else if (!/^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i.test(to)) {
     throw httpErr(400, 'That e-mail address does not look right.');
   }
+  // reserved by someone else? refuse before any code is sent (saves SMS credits)
+  const owner = ownerId(channel, to);
+  if (takenByOther(name, owner)) throw httpErr(409, TAKEN_MSG(name));
   // housekeeping
   for (const [id, p] of pending) if (Date.now() - p.created > 15 * 60_000) pending.delete(id);
 
@@ -60,7 +110,7 @@ export async function startVerification({ name, to, channel }) {
     // Demo mode so the flow can be shown without keys. Clearly flagged in the UI.
     const request_id = 'demo-' + randomBytes(8).toString('hex');
     const demoCode = String(randomInt(100000, 999999));
-    pending.set(request_id, { name, to, channel, created: Date.now(), demoCode, attempts: 0 });
+    pending.set(request_id, { name, to, channel, owner, created: Date.now(), demoCode, attempts: 0 });
     console.log(`[vonage:demo] code for ${name} -> ${demoCode}`);
     return { request_id, sent_to: mask(to, channel), demo: true };
   }
@@ -81,7 +131,7 @@ export async function startVerification({ name, to, channel }) {
     const msg = res.status === 409 ? 'A code was already sent to this destination. Wait a moment and try again.' : json.detail || json.title || 'Could not send the code.';
     throw httpErr(res.status === 409 ? 409 : 502, msg);
   }
-  pending.set(json.request_id, { name, to, channel, created: Date.now(), attempts: 0 });
+  pending.set(json.request_id, { name, to, channel, owner, created: Date.now(), attempts: 0 });
   console.log(`[vonage] verification sent via ${channel} to ${mask(to, channel)}`);
   return { request_id: json.request_id, sent_to: mask(to, channel), demo: false };
 }
@@ -115,7 +165,10 @@ export async function checkVerification({ request_id, code }) {
     }
   }
   pending.delete(request_id);
-  return { token: signToken({ name: p.name, ch: p.channel, demo: !!p.demoCode }), name: p.name, demo: !!p.demoCode };
+  // two players may have raced for the same free username: first verified wins
+  if (takenByOther(p.name, p.owner)) throw httpErr(409, TAKEN_MSG(p.name));
+  reserve(p.name, p.owner);
+  return { token: signToken({ name: p.name, ch: p.channel, o: p.owner, demo: !!p.demoCode }), name: p.name, demo: !!p.demoCode };
 }
 
 export function signToken(payload) {

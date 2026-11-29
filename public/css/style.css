@@ -135,6 +135,7 @@ dialog [hidden] { display: none !important; }
 }
 
 .row.tight { margin-top: 0; }
+dialog .hint { margin: -4px 0 0; }
 dialog.door { border-color: #b04cff; box-shadow: 0 0 40px rgba(176,76,255,.35); }
 dialog.door h3 { color: #e3b8ff; }
 #auth-speak.rec { background: #8a1020; border-color: #ff5a5a; color: #fff; }

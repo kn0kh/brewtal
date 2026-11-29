@@ -98,7 +98,13 @@ function clientIp(req) {
 
 function bearer(req) {
   const h = req.headers.authorization || '';
-  return h.startsWith('Bearer ') ? auth.verifyToken(h.slice(7)) : null;
+  const who = h.startsWith('Bearer ') ? auth.verifyToken(h.slice(7)) : null;
+  if (!who) return null;
+  // demo-mode sessions stop counting once real Vonage 2FA is configured
+  if (who.demo && auth.vonageConfigured()) return null;
+  // the username must still belong to the phone / e-mail that verified this session
+  if (!auth.ownsName(who.name, who.o)) return null;
+  return who;
 }
 
 // generated levels live in memory + disk
@@ -258,7 +264,7 @@ async function api(req, res, url) {
   if (p === '/api/score' && m === 'POST') {
     if (!allow(ip, 'score')) return fail(res, { status: 429, message: 'Slow down' });
     const who = bearer(req);
-    if (!who) return fail(res, { status: 401, message: 'Verify your identity (2FA) to sign the Hall of Fame.' });
+    if (!who) return fail(res, { status: 401, message: 'Verify your username with a one-time code (2FA) to sign the Hall of Fame.' });
     const body = await readBody(req, 4096);
     return ok(res, { saved: await telemetry.submitScore(body, who) });
   }
