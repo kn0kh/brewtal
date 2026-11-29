@@ -1,0 +1,2 @@
+a pump-action shotgun held in two hands, seen from behind the shooter, first-person view
+{"labels":false}

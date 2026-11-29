@@ -1,0 +1,2 @@
+a white first aid kit box with a red cross
+{"labels":false}

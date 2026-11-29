@@ -1,0 +1,2 @@
+map of Rome with the Colosseum marked
+{"labels":false}

@@ -1,0 +1,2 @@
+a printed white paper cash register receipt
+{"labels":false}

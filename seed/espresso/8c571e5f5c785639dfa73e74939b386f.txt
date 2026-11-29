@@ -1,0 +1,2 @@
+a dark green bulletproof vest
+{"labels":false}

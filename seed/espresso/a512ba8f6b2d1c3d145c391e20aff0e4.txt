@@ -1,0 +1,2 @@
+a brass steampunk steam gun held in two hands, barrel pointing straight up, seen from directly behind, first-person view
+{"labels":false}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.0" width="1024" height="576" viewBox="0 0 1024 576" preserveAspectRatio="xMidYMid meet">
+<g id="component-1" data-component-id="1"><g fill="#000000" stroke="none"><!--ticket paper--><path fill-rule="nonzero" d="M760.7 108.2L760.4 469.5L298.4 469.5C294.8 460.9 294.0 460.3 286.5 454.5L286.0 186.5L286.2 121.3C293.3 116.5 294.4 115.5 298.4 108.0L760.7 108.2ZM308.6 188.2C289.0 183.7 284.3 206.2 295.0 211.5C316.6 222.3 320.9 191.0 308.6 188.2Z" fill="#e1d5c1" /></g></g>
+<g id="component-2" data-component-id="2"><g fill="#000000" stroke="none"><!--ticket edge--><path fill-rule="nonzero" d="M262.0 108.0L270.4 108.2C273.5 115.4 274.0 115.7 280.5 120.2L280.7 124.1L281.1 454.9C280.6 455.3 274.7 459.8 273.8 461.5C269.0 469.6 272.4 470.9 262.2 469.3L262.0 463.8L262.0 108.0Z" fill="#e3d7c3" /></g></g>
+<g id="component-3" data-component-id="3"><g fill="#000000" stroke="none"><!--ticket punch hole--><path fill-rule="nonzero" d="M300.9 190.4C312.0 186.6 317.2 207.3 304.9 210.0C292.3 212.9 289.4 194.3 300.9 190.4Z" fill="#332c2a" /></g></g>
+</svg>

@@ -1,0 +1,2 @@
+a lit candle
+{"labels":false}

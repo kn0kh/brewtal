@@ -1,0 +1,2 @@
+an open black umbrella with a curved handle
+{"labels":false}

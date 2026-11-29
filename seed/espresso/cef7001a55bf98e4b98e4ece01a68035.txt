@@ -1,0 +1,2 @@
+map of Berlin with Kreuzberg marked
+{"labels":false}

@@ -1,0 +1,2 @@
+a pump-action shotgun, side view
+{"labels":false}

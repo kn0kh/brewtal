@@ -1,0 +1,2 @@
+a white plastic shopping bag with two handles
+{"labels":false}

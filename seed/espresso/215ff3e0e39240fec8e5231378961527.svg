@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-labelledby="dvfadf85-t dvfadf85-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dvfadf85-t">Run results at U-Bahn Alexanderplatz</title>
+<desc id="dvfadf85-d">Bar chart: Run results at U-Bahn Alexanderplatz. 3 categories, Kills to Seconds. Highest Seconds at 8; lowest Kills at 0.</desc>
+<rect width="640" height="400" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Run results at U-Bahn Alexanderplatz</text>
+</g>
+<!--Subtitle--><g data-part="subtitle" data-role="caption"><title>Subtitle</title>
+<text x="320" y="47.36" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="caption">Recorded values</text>
+</g>
+<!--Y axis: Count--><g data-part="y-axis" data-role="axis-title"><title>Y axis: Count</title>
+<text x="20" y="72.36" font-size="11" fill="#000000" data-role="axis-title">Count</text>
+</g>
+<!--Gridlines--><g data-part="gridlines" data-role="grid"><title>Gridlines</title>
+<line x1="34.97" y1="294.23" x2="620" y2="294.23" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="34.97" y1="228.82" x2="620" y2="228.82" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="34.97" y1="163.41" x2="620" y2="163.41" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="34.97" y1="98" x2="620" y2="98" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="axis"><title>X axis</title>
+<line x1="34.97" y1="359.64" x2="620" y2="359.64" stroke="#000000" stroke-width="1"/>
+</g>
+<!--Y axis: Count--><g data-part="y-axis" data-role="axis"><title>Y axis: Count</title>
+<line x1="34.97" y1="98" x2="34.97" y2="359.64" stroke="#000000" stroke-width="1"/>
+<line x1="30.97" y1="359.64" x2="34.97" y2="359.64" stroke="#000000" stroke-width="1"/>
+<text x="26.97" y="363.61" font-size="11" fill="#000000" text-anchor="end" data-role="tick">0</text>
+<line x1="30.97" y1="294.23" x2="34.97" y2="294.23" stroke="#000000" stroke-width="1"/>
+<text x="26.97" y="298.2" font-size="11" fill="#000000" text-anchor="end" data-role="tick">2</text>
+<line x1="30.97" y1="228.82" x2="34.97" y2="228.82" stroke="#000000" stroke-width="1"/>
+<text x="26.97" y="232.79" font-size="11" fill="#000000" text-anchor="end" data-role="tick">4</text>
+<line x1="30.97" y1="163.41" x2="34.97" y2="163.41" stroke="#000000" stroke-width="1"/>
+<text x="26.97" y="167.38" font-size="11" fill="#000000" text-anchor="end" data-role="tick">6</text>
+<line x1="30.97" y1="98" x2="34.97" y2="98" stroke="#000000" stroke-width="1"/>
+<text x="26.97" y="101.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">8</text>
+</g>
+<!--Kills: 0--><g data-part="kills" data-role="series"><title>Kills: 0</title>
+<!--Kills: 0--><rect x="116.77" y="359.64" width="44" height="0.5" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="kills" data-role="series"><title>Kills: 0</title></rect>
+<text x="138.77" y="354.64" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">0</text>
+</g>
+<!--Items: 1--><g data-part="items" data-role="series"><title>Items: 1</title>
+<!--Items: 1--><rect x="305.49" y="326.94" width="44" height="32.7" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="items" data-role="series"><title>Items: 1</title></rect>
+<text x="327.49" y="321.94" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">1</text>
+</g>
+<!--Seconds: 8--><g data-part="seconds" data-role="series"><title>Seconds: 8</title>
+<!--Seconds: 8--><rect x="494.21" y="98" width="44" height="261.64" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="seconds" data-role="series"><title>Seconds: 8</title></rect>
+<text x="516.21" y="93" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">8</text>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="tick"><title>X axis</title>
+<text x="138.77" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">Kills</text>
+<text x="327.49" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">Items</text>
+<text x="516.21" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">Seconds</text>
+</g>
+</svg>

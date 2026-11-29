@@ -1,0 +1,2 @@
+bar chart of monsters defeated in Kaffeehaus Kreuzberg: Bean Zombie 6, Moka Imp 2
+{"labels":false}

@@ -1,0 +1,2 @@
+a cartoon face of a tired barista with a determined look, front view
+{"labels":false}

@@ -1,0 +1,2 @@
+map of Paris with the Louvre marked
+{"labels":false}

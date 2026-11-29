@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-labelledby="dv71b0b2-t dv71b0b2-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv71b0b2-t">Run metrics in The Roastery Core</title>
+<desc id="dv71b0b2-d">Bar chart: Run metrics in The Roastery Core. 3 categories, Kills to Seconds. Highest Seconds at 16; lowest Kills at 0.</desc>
+<rect width="640" height="400" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Run metrics in The Roastery Core</text>
+</g>
+<!--Subtitle--><g data-part="subtitle" data-role="caption"><title>Subtitle</title>
+<text x="320" y="47.36" font-size="11" fill="#5c5c5c" text-anchor="middle" data-role="caption">Kills, items and seconds</text>
+</g>
+<!--Y axis: Run metrics--><g data-part="y-axis" data-role="axis-title"><title>Y axis: Run metrics</title>
+<text x="20" y="72.36" font-size="11" fill="#000000" data-role="axis-title">Run metrics</text>
+</g>
+<!--Gridlines--><g data-part="gridlines" data-role="grid"><title>Gridlines</title>
+<line x1="41.95" y1="294.23" x2="620" y2="294.23" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="41.95" y1="228.82" x2="620" y2="228.82" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="41.95" y1="163.41" x2="620" y2="163.41" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="41.95" y1="98" x2="620" y2="98" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="axis"><title>X axis</title>
+<line x1="41.95" y1="359.64" x2="620" y2="359.64" stroke="#000000" stroke-width="1"/>
+</g>
+<!--Y axis: Run metrics--><g data-part="y-axis" data-role="axis"><title>Y axis: Run metrics</title>
+<line x1="41.95" y1="98" x2="41.95" y2="359.64" stroke="#000000" stroke-width="1"/>
+<line x1="37.95" y1="359.64" x2="41.95" y2="359.64" stroke="#000000" stroke-width="1"/>
+<text x="33.95" y="363.61" font-size="11" fill="#000000" text-anchor="end" data-role="tick">0</text>
+<line x1="37.95" y1="294.23" x2="41.95" y2="294.23" stroke="#000000" stroke-width="1"/>
+<text x="33.95" y="298.2" font-size="11" fill="#000000" text-anchor="end" data-role="tick">5</text>
+<line x1="37.95" y1="228.82" x2="41.95" y2="228.82" stroke="#000000" stroke-width="1"/>
+<text x="33.95" y="232.79" font-size="11" fill="#000000" text-anchor="end" data-role="tick">10</text>
+<line x1="37.95" y1="163.41" x2="41.95" y2="163.41" stroke="#000000" stroke-width="1"/>
+<text x="33.95" y="167.38" font-size="11" fill="#000000" text-anchor="end" data-role="tick">15</text>
+<line x1="37.95" y1="98" x2="41.95" y2="98" stroke="#000000" stroke-width="1"/>
+<text x="33.95" y="101.97" font-size="11" fill="#000000" text-anchor="end" data-role="tick">20</text>
+</g>
+<!--Kills: 0--><g data-part="kills" data-role="series"><title>Kills: 0</title>
+<!--Kills: 0--><rect x="122.51" y="359.64" width="44" height="0.5" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="kills" data-role="series"><title>Kills: 0</title></rect>
+<text x="144.51" y="354.64" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">0</text>
+</g>
+<!--Items: 1--><g data-part="items" data-role="series"><title>Items: 1</title>
+<!--Items: 1--><rect x="308.97" y="346.56" width="44" height="13.08" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="items" data-role="series"><title>Items: 1</title></rect>
+<text x="330.97" y="341.56" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">1</text>
+</g>
+<!--Seconds: 16--><g data-part="seconds" data-role="series"><title>Seconds: 16</title>
+<!--Seconds: 16--><rect x="495.44" y="150.33" width="44" height="209.31" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="seconds" data-role="series"><title>Seconds: 16</title></rect>
+<text x="517.44" y="145.33" font-size="11" fill="#000000" text-anchor="middle" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">16</text>
+</g>
+<!--X axis--><g data-part="x-axis" data-role="tick"><title>X axis</title>
+<text x="144.51" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">Kills</text>
+<text x="330.97" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">Items</text>
+<text x="517.44" y="374" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">Seconds</text>
+</g>
+</svg>

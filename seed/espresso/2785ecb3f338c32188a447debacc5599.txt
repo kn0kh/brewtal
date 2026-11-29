@@ -1,0 +1,2 @@
+a Roman soldier in crimson tunic and golden breastplate holding a heavy wooden crossbow, full body, front view
+{"labels":false}
