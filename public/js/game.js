@@ -655,7 +655,7 @@ export class Game {
       e.deathT = 0;
       this.stats.kills++;
       this.stats.killsByType[e.def.name] = (this.stats.killsByType[e.def.name] || 0) + 1;
-      this.audio.play('enemyDie', this.spatial(e.x, e.y));
+      this.audio.monsterDeath(e.def.voice, this.spatial(e.x, e.y));
       this.spawnParticles(e.x, e.y, 0.5, FX.blood2, 10, 1.4);
       this.telemetry?.track('kill', { x: e.x, y: e.y, weapon, target: e.def.name });
       // drops
