@@ -1,0 +1,2 @@
+bar chart of my run in Kaffeehaus Kreuzberg: kills 0, items 2, seconds 41
+{"labels":false}

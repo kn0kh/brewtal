@@ -1,0 +1,2 @@
+a red oil barrel with a hazard symbol
+{"labels":false}

@@ -1,0 +1,2 @@
+a tall glass-door beverage refrigerator
+{"labels":false}

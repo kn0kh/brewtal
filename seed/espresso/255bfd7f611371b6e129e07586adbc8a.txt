@@ -1,0 +1,2 @@
+a wooden café table with two chairs
+{"labels":false}

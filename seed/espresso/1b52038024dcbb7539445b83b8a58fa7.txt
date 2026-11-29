@@ -1,0 +1,2 @@
+bar chart of my run in The Roastery Core: kills 0, items 1, seconds 16
+{"labels":false}

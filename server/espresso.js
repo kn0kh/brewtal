@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, env } from './env.js';
+import { spend } from './budget.js';
 
 const BASE = 'https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1';
 const CACHE_DIR = path.join(ROOT, 'cache', 'espresso');
@@ -57,6 +58,13 @@ export async function draw(request, opts = {}) {
     return { svg, png, cached: true };
   }
   if (inflight.has(k)) return inflight.get(k);
+  if (espressoConfigured()) {
+    try {
+      spend('espresso');
+    } catch (e) {
+      throw new EspressoError(429, e.code, e.message);
+    }
+  }
   const p = enqueue(() => callApi(request, opts))
     .then(async (res) => {
       await mkdir(CACHE_DIR, { recursive: true });

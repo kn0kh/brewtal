@@ -1,0 +1,2 @@
+a vintage yellow Berlin U-Bahn sign
+{"labels":false}

@@ -1,0 +1,2 @@
+a kitchen scale
+{"labels":false}

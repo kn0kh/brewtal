@@ -1,0 +1,2 @@
+a folded black and white daily newspaper
+{"labels":false}

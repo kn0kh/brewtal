@@ -1,0 +1,2 @@
+a stone statue on a marble pedestal
+{"labels":false}

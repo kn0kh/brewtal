@@ -1,0 +1,2 @@
+a wooden chair
+{"labels":false}

@@ -1,0 +1,33 @@
+# Render Blueprint: BREWTAL as one free web service in Frankfurt.
+# The API keys are not in git: Render asks for each `sync: false` value when you create the Blueprint.
+services:
+  - type: web
+    name: brewtal
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install   # zero dependencies; this only checks package.json
+    startCommand: npm start
+    healthCheckPath: /api/status
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY        # Render sits behind Cloudflare: rate-limit by CF-Connecting-IP
+        value: cloudflare
+      - key: SESSION_SECRET     # signs 2FA sessions; generated once so restarts keep players signed in
+        generateValue: true
+      - key: GEMINI_MODEL
+        value: gemini-4-neon
+      - key: VONAGE_BRAND
+        value: BREWTAL
+      - key: ESPRESSO_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GRADIUM_API_KEY
+        sync: false
+      - key: VONAGE_API_KEY
+        sync: false
+      - key: VONAGE_API_SECRET
+        sync: false

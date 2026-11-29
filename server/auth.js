@@ -5,6 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual, randomInt } from 'node:crypto
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, env } from './env.js';
+import { spend } from './budget.js';
 
 const VERIFY = 'https://api.nexmo.com/v2/verify';
 const TOKEN_TTL_MS = 12 * 3600 * 1000;
@@ -114,6 +115,7 @@ export async function startVerification({ name, to, channel }) {
     console.log(`[vonage:demo] code for ${name} -> ${demoCode}`);
     return { request_id, sent_to: mask(to, channel), demo: true };
   }
+  spend('vonage');
   const res = await fetch(VERIFY, {
     method: 'POST',
     headers: { Authorization: authHeader(), 'Content-Type': 'application/json' },

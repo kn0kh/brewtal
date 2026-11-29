@@ -1,0 +1,2 @@
+a brass airport stanchion
+{"labels":false}

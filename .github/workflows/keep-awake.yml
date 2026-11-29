@@ -1,0 +1,17 @@
+# Backup for the server's own keep-awake ping: wakes the Render demo if it ever fell asleep.
+# Set the repository variable DEMO_URL (e.g. https://brewtal.onrender.com) to turn it on.
+name: Keep the demo awake
+on:
+  schedule:
+    - cron: '*/14 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    if: vars.DEMO_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: curl -fsS --retry 4 --retry-delay 20 --retry-all-errors --max-time 90 -o /dev/null -w '%{http_code} in %{time_total}s\n' "$DEMO_URL/api/status"
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}

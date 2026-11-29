@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, env } from './env.js';
+import { spend } from './budget.js';
 
 const API = 'https://api.gradium.ai/api';
 const CACHE = path.join(ROOT, 'cache', 'voice');
@@ -73,6 +74,7 @@ export async function tts(text, voice = 'announcer', opts = {}) {
   if (inflight.has(k)) return inflight.get(k);
   const key = env('GRADIUM_API_KEY');
   if (!key) throw Object.assign(new Error('GRADIUM_API_KEY not set'), { status: 503 });
+  spend('tts');
   const p = (async () => {
     await slot();
     try {
@@ -114,6 +116,7 @@ export async function stt(audioBuf, contentType = 'audio/wav', language = 'en', 
   const key = env('GRADIUM_API_KEY');
   if (!key) throw Object.assign(new Error('GRADIUM_API_KEY not set'), { status: 503 });
   if (!audioBuf || audioBuf.length < 1000) return '';
+  spend('stt');
   const config = { language };
   if (keywords.length) config.keywords = { words: keywords.slice(0, 60), boost: 2 };
   const cfg = encodeURIComponent(JSON.stringify(config));

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 164" width="640" height="164" role="img" aria-labelledby="dv9e4caa-t dv9e4caa-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv9e4caa-t">Monsters defeated at Kaffeehaus Kreuzberg</title>
+<desc id="dv9e4caa-d">Bar chart: Monsters defeated at Kaffeehaus Kreuzberg. 2 categories, Bean Zombie to Moka Imp. Highest Bean Zombie at 11; lowest Moka Imp at 3.</desc>
+<rect width="640" height="164" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">Monsters defeated at Kaffeehaus Kreuzberg</text>
+</g>
+<!--Gridlines--><g data-part="gridlines" data-role="grid"><title>Gridlines</title>
+<line x1="178.03" y1="49" x2="178.03" y2="105.64" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="262.37" y1="49" x2="262.37" y2="105.64" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="346.71" y1="49" x2="346.71" y2="105.64" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="431.05" y1="49" x2="431.05" y2="105.64" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="515.38" y1="49" x2="515.38" y2="105.64" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+<line x1="599.72" y1="49" x2="599.72" y2="105.64" stroke="#9a9a9a" stroke-width="0.75" stroke-dasharray="0.1 3.5" stroke-linecap="round"/>
+</g>
+<!--Y axis--><g data-part="y-axis" data-role="axis"><title>Y axis</title>
+<line x1="93.69" y1="49" x2="93.69" y2="105.64" stroke="#000000" stroke-width="1"/>
+</g>
+<!--X axis: Monsters defeated--><g data-part="x-axis" data-role="axis"><title>X axis: Monsters defeated</title>
+<line x1="93.69" y1="105.64" x2="599.72" y2="105.64" stroke="#000000" stroke-width="1"/>
+<line x1="93.69" y1="105.64" x2="93.69" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="93.69" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">0</text>
+<line x1="178.03" y1="105.64" x2="178.03" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="178.03" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">2</text>
+<line x1="262.37" y1="105.64" x2="262.37" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="262.37" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">4</text>
+<line x1="346.71" y1="105.64" x2="346.71" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="346.71" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">6</text>
+<line x1="431.05" y1="105.64" x2="431.05" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="431.05" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">8</text>
+<line x1="515.38" y1="105.64" x2="515.38" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="515.38" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">10</text>
+<line x1="599.72" y1="105.64" x2="599.72" y2="109.64" stroke="#000000" stroke-width="1"/>
+<text x="599.72" y="122" font-size="11" fill="#000000" text-anchor="middle" data-role="tick">12</text>
+</g>
+<!--Bean Zombie: 11--><g data-part="bean-zombie" data-role="series"><title>Bean Zombie: 11</title>
+<!--Bean Zombie: 11--><rect x="93.69" y="55.16" width="463.86" height="16" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="bean-zombie" data-role="series"><title>Bean Zombie: 11</title></rect>
+<text x="562.55" y="67.13" font-size="11" fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">11</text>
+</g>
+<!--Moka Imp: 3--><g data-part="moka-imp" data-role="series"><title>Moka Imp: 3</title>
+<!--Moka Imp: 3--><rect x="93.69" y="83.48" width="126.51" height="16" fill="#ffcf22" stroke="#000000" stroke-width="1" data-part="moka-imp" data-role="series"><title>Moka Imp: 3</title></rect>
+<text x="225.2" y="95.45" font-size="11" fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="value">3</text>
+</g>
+<!--Y axis--><g data-part="y-axis" data-role="tick"><title>Y axis</title>
+<text x="85.69" y="67.13" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Bean Zombie</text>
+<text x="85.69" y="95.45" font-size="11" fill="#000000" text-anchor="end" data-role="tick">Moka Imp</text>
+</g>
+<!--X axis: Monsters defeated--><g data-part="x-axis" data-role="axis-title"><title>X axis: Monsters defeated</title>
+<text x="599.72" y="142" font-size="11" fill="#000000" text-anchor="end" data-role="axis-title">Monsters defeated</text>
+</g>
+</svg>

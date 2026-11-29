@@ -1,0 +1,2 @@
+bar chart of German words I said correctly in Kaffeehaus Kreuzberg: die Tasse 1, die Milch 1
+{"labels":false}

@@ -1,5 +1,6 @@
 // Gemini (level designer + boss brain) and Tavily (real-world intel) integrations.
 import { env } from './env.js';
+import { spend } from './budget.js';
 import { TEXTURES, buildLevel, generateMap, campaignLevel } from './levels.js';
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
@@ -27,6 +28,7 @@ export async function geminiJSON(prompt, schema, opts = {}) {
 export async function geminiJSONWithModel(prompt, schema, { system, temperature = 0.9, timeoutMs = 300_000 } = {}) {
   const key = env('GEMINI_API_KEY');
   if (!key) throw Object.assign(new Error('GEMINI_API_KEY not set'), { status: 503 });
+  spend('gemini');
   let lastErr;
   for (const model of MODEL_CHAIN()) {
     const t0 = Date.now();
