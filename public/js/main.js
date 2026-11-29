@@ -81,6 +81,11 @@ function unlockAudio() {
 }
 addEventListener('pointerdown', unlockAudio, true);
 addEventListener('keydown', unlockAudio, true);
+// Click sound for every menu button. Keyboard activation (Enter/Space) fires 'click' too;
+// programmatic .click() calls stay silent.
+document.addEventListener('click', (e) => {
+  if (e.isTrusted && e.target.closest('button, a.btn')) audio.play('click');
+}, true);
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]')?.dataset.go;
   if (!go) return;

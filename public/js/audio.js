@@ -178,6 +178,13 @@ export class Audio {
       case 'step':
         this.noise(0.05, { type: 'lowpass', freq: 300, gain: 0.08 });
         break;
+      case 'click': { // menu button: crisp tick on top of a short low thock, pitch varies a little
+        const p = 1 + (Math.random() - 0.5) * 0.12;
+        this.noise(0.025, { type: 'highpass', freq: 3500, gain: 0.22, attack: 0.001 });
+        this.tone(0.045, { type: 'square', freq: 1500 * p, freqEnd: 650 * p, gain: 0.06 });
+        this.tone(0.07, { type: 'triangle', freq: 260 * p, freqEnd: 110, gain: 0.22 });
+        break;
+      }
     }
   }
 
