@@ -14,6 +14,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.enabled) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (document.querySelector('dialog[open]')) return; // 2FA checkpoint owns the keyboard
       if (game.has(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);

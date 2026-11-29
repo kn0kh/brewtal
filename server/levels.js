@@ -249,7 +249,11 @@ function generateAttempt({ seed = 1, w = 36, h = 36, rooms = 9, difficulty = 2, 
     if (R() < 0.15) put(r, 'H');
     if (R() < 0.15) put(r, 'v');
   });
-  if (boss) put(er, 'd');
+  if (boss) {
+    put(er, 'd');
+    // resupply inside the arena
+    for (const ch of 'ssrrhhv') put(er, ch);
+  }
   // posters on room walls facing floor
   let posters = 0;
   for (let t = 0; t < 400 && posters < 6 + n; t++) {
@@ -400,7 +404,7 @@ export function enemyStats(e, slot) {
     shooter: { hp: 30 + 15 * t, speed: 1.3, damage: 3 + 2 * t, range: 14, cooldown: 1.6 },
     caster: { hp: 55 + 25 * t, speed: 1.1, damage: 9 + 4 * t, range: 16, cooldown: 2.2 },
   }[behavior];
-  if (slot === 'd') Object.assign(base, { hp: 900 + 150 * t, speed: 1.15, damage: 14 + 3 * t, range: 20, cooldown: 1.3 });
+  if (slot === 'd') Object.assign(base, { hp: 800 + 120 * t, speed: 1.15, damage: 10 + 2 * t, range: 20, cooldown: 1.4 });
   return { ...base, behavior: slot === 'd' ? 'boss' : behavior, scale: slot === 'd' ? 1.45 : behavior === 'caster' ? 0.95 : 0.85 };
 }
 

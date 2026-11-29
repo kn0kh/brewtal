@@ -36,7 +36,7 @@ async function refresh() {
     const pm = d.perMinute || [];
     const max = Math.max(1, ...pm.map((p) => Number(p.n)));
     $('#spark').replaceChildren(...pm.map((p) => { const i = el('i'); i.style.height = (100 * Number(p.n)) / max + '%'; i.title = p.minute + ': ' + p.n; return i; }));
-    if (!pm.length) $('#spark').replaceChildren(el('span', 'muted small', d.backend === 'clickhouse' ? 'no events in the last hour' : 'per-minute series needs ClickHouse'));
+    if (!pm.length) $('#spark').replaceChildren(el('span', 'muted small', d.backend === 'clickhouse' ? 'no events in the last hour' : 'no events in the last hour'));
   } catch (e) {
     $('#backend').textContent = '(error: ' + e.message + ')';
   }

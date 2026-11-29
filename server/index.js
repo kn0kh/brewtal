@@ -191,8 +191,14 @@ async function api(req, res, url) {
     if (q.length < 3) return fail(res, { status: 400, message: 'q required' });
     const labels = url.searchParams.get('labels') === '1';
     const lang = (url.searchParams.get('lang') || '').replace(/[^A-Za-z-]/g, '').slice(0, 8) || undefined;
+    // ?wait=N: answer 202 "pending" after N seconds instead of holding the connection for minutes;
+    // the drawing keeps generating server-side and the client simply asks again.
+    const waitS = Math.max(1, Math.min(280, Number(url.searchParams.get('wait')) || 280));
     try {
-      const out = await espresso.draw(q, { labels, language: lang });
+      const job = espresso.draw(q, { labels, language: lang });
+      job.catch(() => {});
+      const out = await Promise.race([job, new Promise((r) => setTimeout(() => r(null), waitS * 1000))]);
+      if (!out) return send(res, 202, { status: 'pending', queued: espresso.stats.queued }, 'application/json; charset=utf-8', { 'Retry-After': '4' });
       return send(res, 200, out.svg, 'image/svg+xml', { 'Cache-Control': 'public, max-age=604800', 'X-Espresso-Cache': out.cached ? 'hit' : 'miss' });
     } catch (e) {
       return fail(res, { status: e.status || 502, message: e.message, code: e.code, expose: true });

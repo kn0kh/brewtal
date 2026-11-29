@@ -247,12 +247,20 @@ export async function dashboard() {
   }
   totals.sessions = sessions.size;
   totals.players = players.size;
+  const perMin = new Map();
+  const cutoff = Date.now() - 3600_000;
+  for (const r of ev) {
+    const t = Date.parse(r.ts + 'Z');
+    if (!(t > cutoff)) continue;
+    const m = new Date(Math.floor(t / 60_000) * 60_000).toISOString().slice(11, 16);
+    perMin.set(m, (perMin.get(m) || 0) + 1);
+  }
   return {
     backend: 'local',
     totals,
     byTarget: [...t].map(([target, n]) => ({ target, n })).sort((a, b) => b.n - a.n).slice(0, 8),
     byWeapon: [...w.values()].map((x) => ({ ...x, accuracy: x.shots ? +(x.hits / x.shots).toFixed(3) : 0 })),
     byLevel: [...l.values()],
-    perMinute: [],
+    perMinute: [...perMin].sort().map(([minute, n]) => ({ minute, n })),
   };
 }

@@ -80,11 +80,25 @@ export class Assets {
   }
 
   async load(h, opts) {
-    const res = await fetch('/api/draw?q=' + encodeURIComponent(h.prompt) + (opts.labels ? '&labels=1' : ''));
-    if (!res.ok) {
-      let msg = res.status + '';
-      try { msg = (await res.json()).error || msg; } catch {}
-      throw new Error(msg);
+    const url = '/api/draw?wait=20&q=' + encodeURIComponent(h.prompt) + (opts.labels ? '&labels=1' : '');
+    const deadline = performance.now() + 15 * 60_000;
+    let res, failures = 0;
+    for (;;) {
+      try {
+        res = await fetch(url);
+      } catch (e) {
+        res = null; // network hiccup: retry
+      }
+      if (res && res.status === 200) break;
+      if (res && res.status !== 202) {
+        let msg = res.status + '';
+        try { msg = (await res.json()).error || msg; } catch {}
+        // generation_failed / timeout / rate limit are worth another try
+        if (![429, 502, 503, 504].includes(res.status) || ++failures > 2 || res.status === 503 && /not set/.test(msg)) throw new Error(msg);
+      }
+      if (performance.now() > deadline) throw new Error('timed out');
+      h.waiting = true;
+      await new Promise((r) => setTimeout(r, 2500));
     }
     h.cached = res.headers.get('X-Espresso-Cache') === 'hit';
     const svg = await res.text();

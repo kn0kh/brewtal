@@ -40,6 +40,7 @@ export async function geminiJSON(prompt, schema, { system, temperature = 0.9, ti
       const json = await res.json().catch(() => null);
       if (!res.ok) {
         lastErr = new Error(`Gemini ${model} ${res.status}: ${json?.error?.message?.slice(0, 200) || ''}`);
+        console.warn(`[gemini] ${model} -> ${res.status} after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
         // model missing / not allowed on this key -> try the next one
         if ([400, 403, 404].includes(res.status)) continue;
         if (res.status === 429) continue;
@@ -52,6 +53,7 @@ export async function geminiJSON(prompt, schema, { system, temperature = 0.9, ti
       return out;
     } catch (e) {
       lastErr = e;
+      console.warn(`[gemini] ${model} failed after ${((Date.now() - t0) / 1000).toFixed(1)}s: ${e.message.slice(0, 160)}`);
       if (e.name === 'TimeoutError') continue;
       if (e instanceof SyntaxError) continue;
     }

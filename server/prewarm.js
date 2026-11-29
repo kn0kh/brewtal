@@ -25,7 +25,13 @@ const t0 = Date.now();
 await Promise.all([...prompts].map(async ([q, kind]) => {
   const t = Date.now();
   try {
-    const res = await fetch(`${BASE}/api/draw?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(900_000) });
+    let res;
+    for (let i = 0; i < 200; i++) {
+      res = await fetch(`${BASE}/api/draw?wait=60&q=${encodeURIComponent(q)}`);
+      if (res.status !== 202) break;
+      await res.arrayBuffer();
+      await new Promise((r) => setTimeout(r, 2000));
+    }
     const tag = res.headers.get('x-espresso-cache') || res.status;
     await res.arrayBuffer();
     done++;
