@@ -248,6 +248,8 @@ function startGame() {
   audio.stopMusic();
   audio.startMusic(level.roster?.d ? 2 : 1);
   setTimeout(() => audio.say(level.name + '. Go!', 'announcer', { channel: 'announcer', interrupt: true }), 200);
+  state.game.message('WASD move · mouse aim · click fire · E use · Tab map');
+  if (level.map.some((r) => r.includes('V'))) state.game.message('Rumour has it a 2FA-secured armory hides on this floor…');
   lastT = performance.now();
   raf = requestAnimationFrame(loop);
 }
@@ -266,6 +268,9 @@ function setResolution(w) {
 }
 
 $('#click-to-play').addEventListener('click', () => { input.lock(); audio.init(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.screen === 'game' && state.game && !state.dev && raf) pause();
+});
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === viewCanvas;
   $('#click-to-play').classList.toggle('show', !locked && state.screen === 'game');

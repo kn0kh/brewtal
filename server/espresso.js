@@ -10,7 +10,7 @@ import { ROOT, env } from './env.js';
 
 const BASE = 'https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1';
 const CACHE_DIR = path.join(ROOT, 'cache', 'espresso');
-const MAX_CONCURRENT = 6;
+const MAX_CONCURRENT = 2;
 const MIN_GAP_MS = 600; // never start more than ~2 requests per second
 
 const inflight = new Map();
@@ -95,9 +95,11 @@ function pump() {
     job.fn()
       .then(job.resolve, (err) => {
         const retryable = err instanceof EspressoError && [429, 502, 503, 504].includes(err.status);
-        if (retryable && job.tries < 3) {
+        console.warn(`[espresso] ${err.status || ''} ${err.code || ''} (try ${job.tries + 1}) ${err.message.slice(0, 120)}`);
+        if (retryable && job.tries < 5) {
           job.tries++;
-          const delay = err.retryAfter ? err.retryAfter * 1000 : 1500 * job.tries;
+          // exponential backoff: 5s, 10s, 20s, 40s, 60s (+ jitter) so a struggling service can recover
+          const delay = err.retryAfter ? err.retryAfter * 1000 : Math.min(60_000, 5000 * 2 ** (job.tries - 1)) + Math.random() * 2000;
           setTimeout(() => {
             queue.unshift(job);
             pump();

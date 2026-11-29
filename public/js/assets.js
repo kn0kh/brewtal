@@ -68,6 +68,17 @@ export class Assets {
           h.error = e.message;
           this.failed++;
           console.warn('[espresso] failed:', h.prompt, e.message);
+          // keep the placeholder, but try again later: art swaps in live once Espresso recovers
+          h.retries = (h.retries || 0) + 1;
+          if (h.retries <= 6 && !/not set/.test(e.message)) {
+            setTimeout(() => {
+              if (h.ready) return;
+              h.failed = false;
+              this.failed--;
+              this.queue.push({ h, opts });
+              this.pump();
+            }, 30_000 * h.retries);
+          }
         })
         .finally(() => {
           h.ms = performance.now() - h.started;
@@ -211,14 +222,7 @@ function placeholder(prompt, kind) {
     c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = 'bold 11px monospace'; c.fillText('...', 38, 30);
     return cv;
   }
-  if (kind === 'weapon') {
-    const cv = makeCanvas(200, 160);
-    const c = cv.getContext('2d', { willReadFrequently: true });
-    c.fillStyle = '#d9a07a'; c.fillRect(70, 100, 60, 60);
-    c.fillStyle = '#2b2b2b'; c.fillRect(85, 10, 30, 110);
-    c.fillStyle = '#444'; c.fillRect(80, 60, 40, 50);
-    return cv;
-  }
+  if (kind === 'weapon') return weaponArt(prompt);
   if (kind === 'face') {
     const cv = makeCanvas(64, 64);
     const c = cv.getContext('2d', { willReadFrequently: true });
@@ -242,5 +246,59 @@ function placeholder(prompt, kind) {
   c.fillStyle = `hsl(${hue},55%,65%)`;
   c.fillRect(6, 14, 36, 6);
   c.fillStyle = '#fff'; c.font = 'bold 16px monospace'; c.fillText('?', 18, 38);
+  return cv;
+}
+
+// first-person weapon fallbacks (drawn until / unless Espresso delivers)
+function weaponArt(prompt) {
+  const cv = makeCanvas(220, 180);
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  const skin = (x, y, w, h) => {
+    const g = c.createLinearGradient(x, y, x + w, y);
+    g.addColorStop(0, '#b97a52'); g.addColorStop(0.5, '#e0a77c'); g.addColorStop(1, '#a86a45');
+    c.fillStyle = g;
+    c.beginPath(); c.roundRect(x, y, w, h, 14); c.fill();
+    c.strokeStyle = 'rgba(80,40,20,.5)'; c.lineWidth = 1.5;
+    for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(x + 6, y + (h * i) / 4); c.lineTo(x + w - 6, y + (h * i) / 4 - 3); c.stroke(); }
+  };
+  const metal = (pts, a = '#3a3d42', b = '#15171a') => {
+    const g = c.createLinearGradient(pts[0][0], 0, pts[1][0], 0);
+    g.addColorStop(0, b); g.addColorStop(0.45, a); g.addColorStop(1, b);
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(...pts[0]); for (const p of pts.slice(1)) c.lineTo(...p); c.closePath(); c.fill();
+  };
+  if (/shotgun/.test(prompt)) {
+    metal([[96, 6], [124, 6], [138, 120], [82, 120]]);
+    metal([[100, 6], [110, 6], [112, 100], [96, 100]], '#555a61', '#202226');
+    c.fillStyle = '#6b3f1f'; c.beginPath(); c.roundRect(80, 70, 60, 34, 6); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 74; y < 102; y += 6) c.fillRect(82, y, 56, 2);
+    skin(64, 92, 48, 70); skin(116, 110, 46, 70);
+    c.fillStyle = '#4a2a14'; c.beginPath(); c.moveTo(78, 150); c.lineTo(142, 150); c.lineTo(150, 180); c.lineTo(70, 180); c.fill();
+  } else if (/cannon|launcher/.test(prompt)) {
+    const g = c.createLinearGradient(70, 0, 150, 0);
+    g.addColorStop(0, '#6e4a12'); g.addColorStop(0.5, '#e0b44c'); g.addColorStop(1, '#6e4a12');
+    c.fillStyle = g; c.beginPath(); c.moveTo(88, 4); c.lineTo(132, 4); c.lineTo(150, 130); c.lineTo(70, 130); c.fill();
+    c.fillStyle = '#3a2a10'; c.beginPath(); c.ellipse(110, 6, 22, 6, 0, 0, 7); c.fill();
+    for (const y of [30, 60, 90]) { c.fillStyle = '#8a6420'; c.fillRect(74 + y * 0.1, y, 72 - y * 0.2, 6); }
+    c.fillStyle = '#9fb3bf'; c.beginPath(); c.arc(150, 80, 16, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(150, 80, 11, 0, 7); c.fill();
+    c.strokeStyle = '#c0392b'; c.lineWidth = 2; c.beginPath(); c.moveTo(150, 80); c.lineTo(156, 73); c.stroke();
+    skin(60, 110, 50, 70); skin(118, 112, 50, 70);
+  } else if (/tamper/.test(prompt)) {
+    const g = c.createLinearGradient(80, 0, 140, 0);
+    g.addColorStop(0, '#777'); g.addColorStop(0.5, '#f2f2f2'); g.addColorStop(1, '#777');
+    c.fillStyle = g; c.beginPath(); c.ellipse(110, 40, 34, 12, 0, 0, 7); c.fill();
+    c.fillRect(76, 40, 68, 16);
+    c.beginPath(); c.ellipse(110, 56, 34, 12, 0, 0, 7); c.fill();
+    c.fillStyle = '#4a2a14'; c.beginPath(); c.roundRect(98, 56, 24, 60, 10); c.fill();
+    skin(78, 90, 64, 90);
+  } else {
+    // pistol
+    metal([[100, 30], [126, 30], [134, 116], [92, 116]]);
+    c.fillStyle = '#0d0e10'; c.fillRect(108, 30, 10, 6);
+    c.fillStyle = '#ffd23f'; c.fillRect(111, 24, 4, 6);
+    c.fillStyle = '#26282c'; c.beginPath(); c.roundRect(96, 96, 36, 40, 6); c.fill();
+    skin(78, 108, 66, 72);
+  }
   return cv;
 }
