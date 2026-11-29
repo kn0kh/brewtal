@@ -4,6 +4,9 @@
 
 const ARTICLES = ['der', 'die', 'das'];
 
+// the colour code German teachers use for the three genders
+export const ARTICLE_COLOR = { der: '#5aa9ff', die: '#ff6b6b', das: '#5fd08a' };
+
 export function norm(s) {
   return String(s || '')
     .toLowerCase()

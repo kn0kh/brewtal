@@ -284,6 +284,22 @@ export class Audio {
       case 'noAmmo':
         this.tone(0.05, { type: 'square', freq: 900, gain: 0.1 });
         break;
+      case 'duden': // learn mode: pages riffle and the word leaves the book with a bright chime
+      case 'dudenWeak': {
+        const k = name === 'duden' ? 1 : 0.6;
+        for (let i = 0; i < 5; i++) this.noise(0.035, { type: 'bandpass', freq: 2200 + i * 500, q: 2, gain: 0.22 * k, delay: i * 0.022 });
+        this.noise(0.32, { type: 'bandpass', freq: 500, q: 0.8, gain: 0.5 * k, freqEnd: 3200, delay: 0.08 });
+        this.tone(0.22, { type: 'triangle', freq: 880, freqEnd: 1760, gain: 0.16 * k, delay: 0.08 });
+        break;
+      }
+      case 'dudenHit': // the word lands like a heavy book slapped shut
+        this.noise(0.1, { type: 'lowpass', freq: 1400, gain: 0.7 * v, freqEnd: 300, pan, attack: 0.001 });
+        this.tone(0.14, { type: 'sine', freq: 150, freqEnd: 60, gain: 0.45 * v, pan });
+        break;
+      case 'dudenNope': // wrong word: the book claps shut with a dull thump, no shot
+        this.noise(0.06, { type: 'lowpass', freq: 900, gain: 0.35, attack: 0.001 });
+        this.tone(0.12, { type: 'square', freq: 120, freqEnd: 80, gain: 0.12 });
+        break;
       case 'barrel':
         this.play('explode', { pan, vol });
         break;

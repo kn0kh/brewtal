@@ -335,8 +335,10 @@ function startGame() {
   $('#click-to-play').classList.toggle('show', !input.locked);
   audio.duck(!input.locked);
   setTimeout(() => audio.say(level.name + '. Go!', 'announcer', { channel: 'announcer', interrupt: true }), 200);
-  state.game.message('WASD move · mouse aim · click fire · E use · Tab map');
-  if (state.game.learn) state.game.message("Say a monster's German word with its article: hold T.");
+  if (state.game.learn) {
+    state.game.message('WASD move · mouse aim · E use · Tab map');
+    state.game.message("No guns: say a monster's word to fire the Duden (T).");
+  } else state.game.message('WASD move · mouse aim · click fire · E use · Tab map');
   state.lastResult = null;
   if (level.map.some((r) => r.includes('V'))) state.game.message('Rumour has it a 2FA-secured armory hides on this floor…');
   lastT = performance.now();
@@ -387,7 +389,7 @@ function loop(now) {
   renderer.render(g.world, cam, g.sprites());
   const ctx = renderer.ctx;
   const W = renderer.W, H = renderer.H;
-  drawWeapon(ctx, g, W, H);
+  drawWeapon(ctx, g, W, H, { charging: state.talking || state.talkBusy });
   const canTalk = !g.learn && !!(g.boss && g.bossAwake && g.boss.state !== 'dead' && g.boss.state !== 'dying');
   drawOverlay(ctx, g, W, H, { canTalk, talking: state.talking });
   if (g.learn) drawLearn(ctx, g, W, H, { talking: state.talking, busy: state.talkBusy, last: state.lastResult, typing: state.typing });
@@ -477,7 +479,8 @@ async function handleSpeak(down) {
       const res = g.applySpeech(r.heard || '', focusId);
       state.lastResult = { heard: r.heard || '', ...res, t: g.time };
     } catch (e) {
-      g.message('Speech failed: ' + e.message);
+      // 404: the server predates /api/speak and needs a restart
+      g.message(e.status === 404 ? 'Speech failed: restart the server (it runs old code).' : `Speech failed: ${e.message}. Enter: type it`);
     } finally {
       state.talkBusy = false;
     }
@@ -538,7 +541,9 @@ $('#quit').addEventListener('click', () => { $('#screen-pause').classList.remove
 // ---------------- intermission ----------------
 function computeScore(g) {
   const s = g.stats;
-  const acc = s.shots ? s.hits / s.shots : 0;
+  // learn mode has no shots: accuracy is how well the words went (an article slip counts half)
+  const tries = s.words.perfect + s.words.close + s.words.missed;
+  const acc = g.learn ? (tries ? (s.words.perfect + s.words.close / 2) / tries : 0) : s.shots ? s.hits / s.shots : 0;
   const mult = { easy: 0.7, normal: 1, hard: 1.5 }[state.difficulty] || 1;
   const score = Math.round((s.kills * 100 + s.items * 25 + Math.max(0, 600 - g.time) * 4 + acc * 600 + g.player.health * 3 + s.words.perfect * 150 + s.words.close * 50) * mult);
   return { score, acc };
@@ -557,7 +562,7 @@ async function levelComplete() {
     ['Kills', `${s.kills} / ${s.totalKills}`],
     ['Items', `${s.items} / ${s.totalItems}`],
     ['Time', `${mm}:${ss}`],
-    ['Accuracy', Math.round(acc * 100) + '%'],
+    [g.learn ? 'Word accuracy' : 'Accuracy', Math.round(acc * 100) + '%'],
     ['Damage taken', s.damageTaken],
     ['Difficulty', state.difficulty],
   ];

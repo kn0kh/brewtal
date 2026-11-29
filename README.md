@@ -20,7 +20,7 @@ People who move to Germany learn German from apps that mostly test *recognition*
 | Knowing what to review | The briefing shows the level's words as flash cards (click to hear them). After the level, a review list marks each word *learned*, *check the article* or *review this one*, and Espresso charts the words you said right. |
 | No microphone, or a noisy room | Press **Enter** and type the word instead, with the same grading. |
 
-You can still shoot: guns work as before, so a word you don't know never blocks you. Untick *Learn German* on the campaign screen for the classic shooter.
+In learn mode there are no guns. You hold a **Duden**, and it fires only when you say a word: the word itself flies out in its article's colour and hits the monster. A wrong word leaves the book shut, but the coach says the right word, so the next try lands. There is no ammo or gun to pick up in learn mode. Untick *Learn German* on the campaign screen for the classic shooter with guns.
 
 BREWTAL is an original game in the classic 1993-style "boomer shooter" genre. It is not affiliated with any existing game, and all characters, levels, music and code are its own.
 
@@ -44,7 +44,9 @@ You need Node 22 or newer. There is nothing to install: the server and the clien
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | AI level designer (map, monsters and the level's 10 German words), boss brain | procedural levels with the café words, heuristic boss |
 
 ### Controls
-**WASD** move · **mouse** aim · **click** fire · **E / Space** use · **1–4** weapons · **wheel / Q** cycle weapons · **Tab** automap · **Shift** walk · **T** (hold) say the German word above a monster · **Enter** type it instead · **Esc** pause
+**WASD** move · **mouse** aim · **E / Space** use · **Tab** automap · **Shift** walk · **T** (hold) say the German word above a monster to fire the Duden · **Enter** type it instead · **Esc** pause
+
+Classic mode (*Learn German* off) adds the guns: **click** fire · **1–4** weapons · **wheel / Q** cycle weapons.
 
 With *Learn German* off, holding **T** trash-talks the boss instead (see below).
 
@@ -88,7 +90,7 @@ Word pictures are often pale things (a white cup, a fork) drawn on a transparent
   1. The browser records 24 kHz mono WAV and trims the silence before and after the word, so recognition answers sooner.
   2. Gradium STT transcribes it with `json_config: {"language": "de", "keywords": {"words": [the level's nouns], "boost": 2}}`. It takes about 2.7 s for a two-second clip.
   3. The client grades noun and article (`public/js/vocab.js`). It forgives small transcription slips in long nouns, never in short ones (*Bus* is not *Buch*), and handles umlauts and compounds split by the transcript.
-  4. A perfect answer kills the monster. The right noun with the wrong or missing article stuns it. A wrong word enrages it. After anything but a perfect answer, *Jule*, Gradium's native German voice, says the word correctly.
+  4. A perfect answer fires the Duden: the word flies out in its article's colour and kills the monster when it lands. The right noun with the wrong or missing article fires a weaker shot that wounds and stuns it. A wrong word enrages the monster and the Duden does not fire. After anything but a perfect answer, *Jule*, Gradium's native German voice, says the word correctly.
 - **TTS voices** (`server/voice.js`, REST `POST /api/speech/tts`, cached WAV):
   - narrator *Warren* reads every mission briefing
   - announcer *Zane* calls out pickups, deaths and checkpoints

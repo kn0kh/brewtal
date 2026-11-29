@@ -70,7 +70,8 @@ const ok = (res, body) => send(res, 200, body);
 function fail(res, e) {
   const status = e?.status && e.status >= 400 && e.status < 600 ? e.status : 500;
   const msg = e?.expose || status < 500 ? e.message : status === 503 ? e.message : 'Server error';
-  if (status >= 500) console.warn('[error]', e?.message);
+  // Node's fetch says only "fetch failed"; the reason (ENOTFOUND, ECONNRESET, …) is in e.cause
+  if (status >= 500) console.warn('[error]', e?.message, e?.cause ? `(${e.cause.code || e.cause.message || e.cause})` : '');
   send(res, status, { error: msg, code: e?.code });
 }
 

@@ -75,6 +75,15 @@ function trimSilence(data, rate) {
 function resample(data, from, to) {
   if (from === to) return data;
   const ratio = from / to;
+  if (ratio < 1) {
+    // the device records slower than 24 kHz (Bluetooth headsets often run at 16 kHz): interpolate
+    const out = new Float32Array(Math.floor(data.length / ratio));
+    for (let i = 0; i < out.length; i++) {
+      const p = i * ratio, j = Math.floor(p), f = p - j;
+      out[i] = data[j] * (1 - f) + (data[Math.min(j + 1, data.length - 1)] ?? 0) * f;
+    }
+    return out;
+  }
   const out = new Float32Array(Math.floor(data.length / ratio));
   for (let i = 0; i < out.length; i++) {
     // simple box filter while decimating

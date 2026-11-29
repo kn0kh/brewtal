@@ -39,6 +39,27 @@ function release() {
   if (w) w();
 }
 
+// Node's fetch reports every network problem (DNS lookup, connection reset, connect timeout) as a bare
+// "fetch failed" and hides the reason in e.cause. Such a request never reached Gradium, so it is safe
+// to send again once; after that, fail with the real reason and a message the player can act on.
+async function gradiumFetch(url, init, what) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+    } catch (e) {
+      const reason = e.cause?.code || e.cause?.message || e.message;
+      if (e instanceof TypeError && attempt < 2) {
+        console.warn(`[gradium] ${what}: ${e.message} (${reason}), retrying`);
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      console.warn(`[gradium] ${what} failed: ${e.message} (${reason})`);
+      const msg = e.name === 'TimeoutError' ? 'Gradium took too long' : `Gradium unreachable (${reason})`;
+      throw Object.assign(new Error(msg), { status: 502, expose: true });
+    }
+  }
+}
+
 /** Text -> WAV buffer (48kHz s16 mono), cached on disk. */
 export async function tts(text, voice = 'announcer', opts = {}) {
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -56,7 +77,7 @@ export async function tts(text, voice = 'announcer', opts = {}) {
     await slot();
     try {
       const t0 = Date.now();
-      const res = await fetch(API + '/speech/tts', {
+      const res = await gradiumFetch(API + '/speech/tts', {
         method: 'POST',
         headers: { 'x-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -66,8 +87,7 @@ export async function tts(text, voice = 'announcer', opts = {}) {
           only_audio: true,
           json_config: JSON.stringify({ temp, padding_bonus: pace }),
         }),
-        signal: AbortSignal.timeout(60_000),
-      });
+      }, 'tts');
       if (!res.ok) {
         const msg = await res.text().catch(() => '');
         throw Object.assign(new Error('Gradium TTS ' + res.status + ': ' + msg.slice(0, 200)), { status: 502 });
@@ -98,23 +118,27 @@ export async function stt(audioBuf, contentType = 'audio/wav', language = 'en', 
   if (keywords.length) config.keywords = { words: keywords.slice(0, 60), boost: 2 };
   const cfg = encodeURIComponent(JSON.stringify(config));
   const t0 = Date.now();
-  const res = await fetch(`${API}/speech/asr?json_config=${cfg}`, {
+  const res = await gradiumFetch(`${API}/speech/asr?json_config=${cfg}`, {
     method: 'POST',
     headers: { 'x-api-key': key, 'Content-Type': contentType },
     body: audioBuf,
-    signal: AbortSignal.timeout(60_000),
+  }, 'stt');
+  const body = await res.text().catch((e) => {
+    throw Object.assign(new Error(`Gradium connection dropped (${e.cause?.code || e.message})`), { status: 502, expose: true });
   });
-  const body = await res.text();
-  if (!res.ok) throw Object.assign(new Error('Gradium STT ' + res.status + ': ' + body.slice(0, 200)), { status: 502 });
+  if (!res.ok) {
+    console.warn(`[gradium] stt ${res.status}: ${body.slice(0, 200)}`);
+    throw Object.assign(new Error(`Gradium speech recognition error ${res.status}`), { status: 502, expose: true });
+  }
   const words = [];
   for (const line of body.split('\n')) {
     if (!line.trim()) continue;
-    try {
-      const m = JSON.parse(line);
-      if (m.type === 'text' && m.text) words.push(m.text);
-      if (m.type === 'error') throw new Error(m.message || 'stt error');
-    } catch (e) {
-      if (e.message && !e.message.startsWith('Unexpected')) throw e;
+    let m;
+    try { m = JSON.parse(line); } catch { continue; }
+    if (m.type === 'text' && m.text) words.push(m.text);
+    if (m.type === 'error') {
+      console.warn('[gradium] stt error message:', m.message);
+      throw Object.assign(new Error('Gradium speech recognition error: ' + String(m.message || 'unknown').slice(0, 80)), { status: 502, expose: true });
     }
   }
   const text = words.join(' ').replace(/\s+/g, ' ').replace(/\s([,.!?])/g, '$1').trim();
