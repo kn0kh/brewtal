@@ -1,0 +1,9 @@
+.env
+node_modules/
+cache/
+*.log
+
+# hackathon materials (not ours to publish)
+f13-espresso-api.pdf
+side-challenges.txt
+webpage.txt

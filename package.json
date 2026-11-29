@@ -1,0 +1,13 @@
+{
+  "name": "brewtal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BREWTAL - a Doom-style shooter whose every sprite is drawn live by the F13 Espresso API",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/index.js",
+    "prewarm": "node server/prewarm.js"
+  },
+  "license": "MIT"
+}

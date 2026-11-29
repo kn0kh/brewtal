@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BREWTAL</title>
+  <meta name="description" content="A Doom-style shooter whose every monster, weapon and poster is drawn live by the F13 Espresso API.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231d110a'/%3E%3Cpath d='M3 6h8v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z' fill='%23f3c77a'/%3E%3Cpath d='M11 7h1.5a1.5 1.5 0 0 1 0 3H11' stroke='%23f3c77a' fill='none'/%3E%3C/svg%3E">
+</head>
+<body>
+  <main id="app">
+    <!-- TITLE -->
+    <section id="screen-title" class="screen active">
+      <div class="logo">
+        <h1>BREW<span>TAL</span></h1>
+        <p class="tag">A Doom-style shooter. Every monster, weapon and picture is drawn live by the F13 Espresso API.</p>
+      </div>
+      <nav class="menu">
+        <button data-go="campaign" class="primary">▶ Play campaign</button>
+        <button data-go="designer">✦ Design a level with AI</button>
+        <button data-go="fame">♛ Hall of Fame</button>
+        <a class="btn" href="/stats" target="_blank" rel="noopener">▦ Live stats</a>
+        <button data-go="options">⚙ Options</button>
+      </nav>
+      <div id="integrations" class="chips" aria-label="Integration status"></div>
+      <p class="controls-hint">WASD move · Mouse aim · Click fire · E / Space use · 1-4 weapons · Tab map · T trash-talk the boss · Esc pause</p>
+    </section>
+
+    <!-- CAMPAIGN -->
+    <section id="screen-campaign" class="screen">
+      <h2>Episode 1: Bean-pocalypse Berlin</h2>
+      <div id="campaign-list" class="cards"></div>
+      <div class="row">
+        <label>Difficulty
+          <select id="difficulty">
+            <option value="easy">Decaf (easy)</option>
+            <option value="normal" selected>Double shot (normal)</option>
+            <option value="hard">Ristretto (hard)</option>
+          </select>
+        </label>
+        <button data-go="title">← Back</button>
+      </div>
+    </section>
+
+    <!-- DESIGNER -->
+    <section id="screen-designer" class="screen">
+      <h2>AI level designer</h2>
+      <p class="muted">Name a place or an idea. <b>Tavily</b> gathers real-world intel, <b>Gemini</b> designs the map, monsters and story, and <b>Espresso</b> draws everything.</p>
+      <form id="designer-form" class="designer">
+        <input id="theme" maxlength="200" placeholder="e.g. a haunted Tempelhof airport hangar, the Louvre after closing, a Tokyo ramen shop…" autocomplete="off" required>
+        <label class="check"><input type="checkbox" id="boss" checked> Boss fight</label>
+        <button class="primary" type="submit">Generate level</button>
+      </form>
+      <div class="examples" id="theme-examples"></div>
+      <div id="designer-status" class="status-line" aria-live="polite"></div>
+      <div class="row"><button data-go="title">← Back</button></div>
+    </section>
+
+    <!-- BRIEFING / LOADING -->
+    <section id="screen-briefing" class="screen">
+      <div class="briefing">
+        <div class="brief-left">
+          <p class="subtitle" id="brief-subtitle"></p>
+          <h2 id="brief-name"></h2>
+          <p id="brief-text" class="brief-text"></p>
+          <div id="brief-intel" class="intel"></div>
+          <div class="progress"><div id="brief-bar"></div></div>
+          <p id="brief-progress" class="muted small"></p>
+          <div class="row">
+            <button id="brief-start" class="primary">Enter level ▶</button>
+            <button data-go="title">Abort</button>
+          </div>
+        </div>
+        <figure class="brief-map">
+          <img id="brief-map" alt="Map of the mission area, drawn by Espresso">
+          <figcaption id="brief-map-cap" class="small muted"></figcaption>
+        </figure>
+      </div>
+      <h3 class="gallery-title">Live from the Espresso API</h3>
+      <div id="gallery" class="gallery"></div>
+    </section>
+
+    <!-- GAME -->
+    <section id="screen-game" class="screen">
+      <div id="viewport">
+        <canvas id="view" width="640" height="330"></canvas>
+        <canvas id="bar" width="640" height="64"></canvas>
+        <div id="click-to-play" class="click-overlay">Click to play</div>
+      </div>
+    </section>
+
+    <!-- PAUSE -->
+    <section id="screen-pause" class="screen overlay">
+      <div class="panel">
+        <h2>Paused</h2>
+        <button id="resume" class="primary">Resume</button>
+        <button id="restart">Restart level</button>
+        <button id="quit">Quit to title</button>
+      </div>
+    </section>
+
+    <!-- INTERMISSION -->
+    <section id="screen-inter" class="screen">
+      <h2 id="inter-title">Level complete</h2>
+      <div class="inter">
+        <div>
+          <table class="stats" id="inter-stats"></table>
+          <p class="score">SCORE <b id="inter-score">0</b></p>
+          <div id="inter-fame" class="fame-box"></div>
+          <div class="row">
+            <button id="inter-next" class="primary">Next level ▶</button>
+            <button id="inter-retry">Replay</button>
+            <button data-go="title">Title</button>
+          </div>
+        </div>
+        <figure>
+          <img id="inter-chart" alt="Chart of this run, drawn by Espresso">
+          <figcaption class="small muted">Your run, charted by the Espresso API</figcaption>
+        </figure>
+        <div>
+          <h3>Leaderboard <span class="muted small" id="inter-lb-backend"></span></h3>
+          <ol id="inter-lb" class="lb"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- HALL OF FAME -->
+    <section id="screen-fame" class="screen">
+      <h2>Hall of Fame</h2>
+      <p class="muted">Only callsigns verified with two-factor authentication (Vonage Verify) can sign it.</p>
+      <ol id="fame-list" class="lb big"></ol>
+      <div class="row"><button data-go="title">← Back</button></div>
+    </section>
+
+    <!-- OPTIONS -->
+    <section id="screen-options" class="screen">
+      <h2>Options</h2>
+      <div class="options">
+        <label>Mouse sensitivity <input type="range" id="opt-sens" min="0.3" max="3" step="0.1"></label>
+        <label class="check"><input type="checkbox" id="opt-run"> Always run (Shift walks)</label>
+        <label class="check"><input type="checkbox" id="opt-music"> Music</label>
+        <label class="check"><input type="checkbox" id="opt-voice"> Voices (Gradium)</label>
+        <label>Render quality
+          <select id="opt-res">
+            <option value="480">Chunky (480p wide)</option>
+            <option value="640">Classic (640 wide)</option>
+            <option value="800">Sharp (800 wide)</option>
+          </select>
+        </label>
+        <p class="muted small" id="opt-auth"></p>
+      </div>
+      <div class="row"><button data-go="title">← Back</button></div>
+    </section>
+
+    <!-- 2FA MODAL -->
+    <dialog id="auth-dialog">
+      <form method="dialog" id="auth-form">
+        <h3 id="auth-title">Sign the Hall of Fame</h3>
+        <p class="muted small" id="auth-desc">We verify you with a one-time code (Vonage Verify) so nobody can post under your callsign.</p>
+        <div id="auth-step1">
+          <label>Callsign <input id="auth-name" maxlength="16" pattern="[A-Za-z0-9_\-. ]{2,16}" required></label>
+          <label>Send code via
+            <select id="auth-channel"><option value="sms">SMS</option><option value="email">E-mail</option></select>
+          </label>
+          <label><span id="auth-to-label">Phone (international)</span> <input id="auth-to" maxlength="120" required placeholder="+49 151 23456789"></label>
+          <button type="button" id="auth-send" class="primary">Send code</button>
+        </div>
+        <div id="auth-step2" hidden>
+          <p id="auth-sent" class="small"></p>
+          <label>6-digit code <input id="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+          <div class="row tight">
+            <button type="button" id="auth-verify" class="primary">Verify</button>
+            <button type="button" id="auth-speak" title="Read the code out loud: Gradium speech-to-text types it for you">🎤 Say the code</button>
+          </div>
+        </div>
+        <p id="auth-msg" class="status-line" aria-live="polite"></p>
+        <button type="button" id="auth-close">Cancel</button>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

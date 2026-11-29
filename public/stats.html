@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BREWTAL Live Stats</title>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .tilebox { background: var(--panel); border: 2px solid var(--line); padding: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--panel); border: 2px solid var(--line); padding: 10px 12px; }
+    .kpi b { display: block; font-family: var(--font); font-size: 26px; color: var(--crema); }
+    .kpi span { font-size: 16px; color: var(--muted); }
+    .bar { display: grid; grid-template-columns: 120px 1fr 52px; gap: 8px; align-items: center; font-size: 17px; margin: 4px 0; }
+    .bar i { display: block; height: 12px; background: linear-gradient(90deg, #7a2a12, #ff6a2b); }
+    .bar em { font-style: normal; text-align: right; color: var(--crema); }
+    .spark { display: flex; align-items: end; gap: 2px; height: 80px; }
+    .spark i { flex: 1; background: #c2551f; min-height: 1px; }
+  </style>
+</head>
+<body>
+  <main class="screen active">
+    <h2>BREWTAL · live stats <span class="muted small" id="backend"></span></h2>
+    <p class="muted">Every shot, kill and death streams into ClickHouse. This page refreshes every 5 seconds.</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="dash">
+      <div class="tilebox"><h3>Monsters slain</h3><div id="targets"></div></div>
+      <div class="tilebox"><h3>Weapon accuracy</h3><div id="weapons"></div></div>
+      <div class="tilebox"><h3>Levels: starts / clears / deaths</h3><div id="levels"></div></div>
+      <div class="tilebox"><h3>Events per minute (last hour)</h3><div class="spark" id="spark"></div></div>
+    </div>
+    <p class="row"><a class="btn" href="/">← Back to the game</a></p>
+  </main>
+  <script type="module" src="/js/stats.js"></script>
+</body>
+</html>
